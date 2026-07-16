@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "playbook-app",
+  "productName": "Playbook",
   "version": "0.1.0",
   "identifier": "com.playbook.app",
   "build": {
@@ -12,9 +12,9 @@
   "app": {
     "windows": [
       {
-        "title": "playbook-app",
-        "width": 800,
-        "height": 600
+        "title": "Playbook",
+        "width": 500,
+        "height": 500
       }
     ],
     "security": {
