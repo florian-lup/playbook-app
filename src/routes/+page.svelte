@@ -11,59 +11,65 @@
   }
 </script>
 
-<main class="m-0 flex flex-col justify-center pt-[10vh] text-center">
-  <h1 class="text-center">Welcome to Tauri + Svelte</h1>
+<main
+  class="m-0 flex flex-col items-center justify-center gap-4 pt-[10vh] text-center"
+>
+  <h1 class="text-2xl font-semibold text-foreground">
+    Welcome to Tauri + Svelte
+  </h1>
 
-  <div class="flex justify-center">
+  <div class="flex justify-center gap-2">
     <a
       href="https://vite.dev"
       target="_blank"
-      class="font-medium text-[#646cff] no-underline hover:text-[#535bf2] dark:hover:text-[#24c8db]"
+      class="font-medium text-primary no-underline hover:text-primary/80"
     >
       <img
         src="/vite.svg"
-        class="h-24 p-6 transition-[filter] duration-700 will-change-[filter] hover:drop-shadow-[0_0_2em_#747bff]"
+        class="h-24 p-6 transition-[filter] duration-700 will-change-[filter] hover:drop-shadow-lg"
         alt="Vite Logo"
       />
     </a>
     <a
       href="https://tauri.app"
       target="_blank"
-      class="font-medium text-[#646cff] no-underline hover:text-[#535bf2] dark:hover:text-[#24c8db]"
+      class="font-medium text-primary no-underline hover:text-primary/80"
     >
       <img
         src="/tauri.svg"
-        class="h-24 p-6 transition-[filter] duration-700 will-change-[filter] hover:drop-shadow-[0_0_2em_#24c8db]"
+        class="h-24 p-6 transition-[filter] duration-700 will-change-[filter] hover:drop-shadow-lg"
         alt="Tauri Logo"
       />
     </a>
     <a
       href="https://svelte.dev"
       target="_blank"
-      class="font-medium text-[#646cff] no-underline hover:text-[#535bf2] dark:hover:text-[#24c8db]"
+      class="font-medium text-primary no-underline hover:text-primary/80"
     >
       <img
         src="/svelte.svg"
-        class="h-24 p-6 transition-[filter] duration-700 will-change-[filter] hover:drop-shadow-[0_0_2em_#ff3e00]"
+        class="h-24 p-6 transition-[filter] duration-700 will-change-[filter] hover:drop-shadow-lg"
         alt="SvelteKit Logo"
       />
     </a>
   </div>
-  <p>Click on the Tauri, Vite, and SvelteKit logos to learn more.</p>
+  <p class="text-muted-foreground">
+    Click on the Tauri, Vite, and SvelteKit logos to learn more.
+  </p>
 
-  <form class="flex justify-center" onsubmit={greet}>
+  <form class="flex justify-center gap-2" onsubmit={greet}>
     <input
       id="greet-input"
-      class="mr-[5px] rounded-lg border border-transparent bg-white px-[1.2em] py-[0.6em] text-base font-medium text-[#0f0f0f] shadow-[0_2px_2px_rgba(0,0,0,0.2)] outline-none transition-[border-color] duration-250 dark:bg-[#0f0f0f98] dark:text-white"
+      class="rounded-lg border border-input bg-background px-4 py-2.5 text-base font-medium text-foreground shadow-sm outline-none transition-[border-color] duration-250 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
       placeholder="Enter a name..."
       bind:value={name}
     />
     <button
       type="submit"
-      class="cursor-pointer rounded-lg border border-transparent bg-white px-[1.2em] py-[0.6em] text-base font-medium text-[#0f0f0f] shadow-[0_2px_2px_rgba(0,0,0,0.2)] outline-none transition-[border-color] duration-250 hover:border-[#396cd8] active:border-[#396cd8] active:bg-[#e8e8e8] dark:bg-[#0f0f0f98] dark:text-white dark:active:bg-[#0f0f0f69]"
+      class="cursor-pointer rounded-lg border border-transparent bg-primary px-4 py-2.5 text-base font-medium text-primary-foreground shadow-sm outline-none transition-[border-color,background-color] duration-250 hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring/50 active:bg-primary/80"
     >
       Greet
     </button>
   </form>
-  <p>{greetMsg}</p>
+  <p class="text-foreground">{greetMsg}</p>
 </main>
