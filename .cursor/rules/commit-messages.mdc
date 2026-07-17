@@ -1,0 +1,28 @@
+---
+description: Conventional commit format for AI-generated commit messages
+alwaysApply: true
+---
+
+# Commit Message Format
+
+When generating or suggesting commit messages, always use conventional commit format.
+
+## Format
+
+```
+type: subject
+```
+
+## Examples
+
+- `feat: add overlay resizing`
+- `fix: memory leak in IPC bridge`
+- `style: apply Prettier formatting across codebase`
+- `chore: integrate husky and commitlint`
+
+## Rules
+
+- **Type**: One of `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`
+- **Subject**: Lowercase, imperative mood ("add" not "added"), no period at end
+- **Header**: Max 100 characters
+- **Body** (optional): No line length limit

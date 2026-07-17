@@ -1,0 +1,29 @@
+---
+description: Package manager and tooling conventions
+alwaysApply: true
+---
+
+# Tooling
+
+## Package manager
+
+This project uses **pnpm**. Never use `npm` or `yarn`.
+
+- Install: `pnpm install`
+- Add dependency: `pnpm add <package>`
+- Add dev dependency: `pnpm add -D <package>`
+- Run script: `pnpm run <script>` or `pnpm <script>`
+- Execute binary: `pnpm exec <binary>`
+
+## Scripts
+
+Frontend:
+
+- Dev: `pnpm dev`
+- Build: `pnpm build`
+- Preview: `pnpm preview`
+
+Full desktop app:
+
+- Dev: `pnpm tauri dev`
+- Build: `pnpm tauri build`

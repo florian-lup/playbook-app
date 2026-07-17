@@ -21,7 +21,6 @@
 		"*": "biome check --write --no-errors-on-unmatched --files-ignore-unknown=true",
 		"src-tauri/**/*.rs": "cargo fmt --manifest-path ./src-tauri/Cargo.toml --"
 	},
-	"license": "MIT",
 	"dependencies": {
 		"@tauri-apps/api": "^2",
 		"@tauri-apps/plugin-opener": "^2"
