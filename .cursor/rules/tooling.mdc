@@ -22,8 +22,33 @@ Frontend:
 - Dev: `pnpm dev`
 - Build: `pnpm build`
 - Preview: `pnpm preview`
+- Type check: `pnpm check`
+- Type check (watch): `pnpm check:watch`
+
+Lint & format:
+
+- Lint: `pnpm lint`
+- Lint (fix): `pnpm lint:fix`
+- Format: `pnpm format`
+- Biome check (write): `pnpm check:biome`
+
+Rust (via pnpm wrappers):
+
+- Clippy: `pnpm clippy`
+- Format: `pnpm fmt:rust`
 
 Full desktop app:
 
+- Tauri CLI: `pnpm tauri`
 - Dev: `pnpm tauri dev`
 - Build: `pnpm tauri build`
+
+## Cargo
+
+Rust crate lives in `src-tauri/`. Prefer the pnpm wrappers above when available; otherwise run Cargo with `--manifest-path ./src-tauri/Cargo.toml`:
+
+- Check: `cargo check --manifest-path ./src-tauri/Cargo.toml`
+- Build: `cargo build --manifest-path ./src-tauri/Cargo.toml`
+- Clippy: `cargo clippy --manifest-path ./src-tauri/Cargo.toml -- -D warnings`
+- Format: `cargo fmt --manifest-path ./src-tauri/Cargo.toml`
+- Test: `cargo test --manifest-path ./src-tauri/Cargo.toml`

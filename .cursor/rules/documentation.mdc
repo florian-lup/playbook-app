@@ -1,0 +1,27 @@
+---
+description: Prefer MCP and official docs over guessing APIs
+alwaysApply: true
+---
+
+# Documentation
+
+When unsure about APIs, behavior, or framework conventions, look up docs instead of guessing.
+
+## MCP docs (preferred)
+
+- **Svelte / SvelteKit**: Use the Svelte MCP
+- **Supabase**: Use the Supabase MCP
+
+## Skills
+
+- **shadcn-svelte**: Use the `shadcn-svelte` skill (`.agents/skills/shadcn-svelte/`). Prefer it over guessing CLI flags or component APIs.
+
+## Search official docs when needed
+
+Use web search / fetch against official sources when MCP coverage is missing or incomplete:
+
+- **Rust**: [https://doc.rust-lang.org](https://doc.rust-lang.org), [https://docs.rs](https://docs.rs) (crate docs), Tauri docs at [https://tauri.app](https://tauri.app)
+- **TypeScript**: [https://www.typescriptlang.org/docs](https://www.typescriptlang.org/docs), MDN for DOM/Web APIs
+- **shadcn-svelte**: [https://shadcn-svelte.com/docs](https://shadcn-svelte.com/docs) when the skill does not cover the question
+
+Prefer primary docs over blog posts or Stack Overflow unless the official docs do not cover the question.
