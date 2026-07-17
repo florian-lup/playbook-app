@@ -1,0 +1,7 @@
+#!/usr/bin/env sh
+set -e
+
+pnpm exec biome check --write .
+cargo fmt --manifest-path ./src-tauri/Cargo.toml -- --check
+pnpm check
+pnpm clippy

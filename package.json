@@ -1,38 +1,51 @@
 {
-  "name": "playbook-app",
-  "version": "0.1.0",
-  "type": "module",
-  "scripts": {
-    "dev": "vite dev",
-    "build": "vite build",
-    "preview": "vite preview",
-    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
-    "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
-    "clippy": "cargo clippy --manifest-path ./src-tauri/Cargo.toml -- -D warnings",
-    "tauri": "tauri"
-  },
-  "license": "MIT",
-  "dependencies": {
-    "@tauri-apps/api": "^2",
-    "@tauri-apps/plugin-opener": "^2"
-  },
-  "devDependencies": {
-    "@fontsource-variable/inter": "^5.2.8",
-    "@lucide/svelte": "^1.24.0",
-    "@sveltejs/adapter-static": "latest",
-    "@sveltejs/kit": "latest",
-    "@sveltejs/vite-plugin-svelte": "^7.1.2",
-    "@tailwindcss/vite": "^4.3.3",
-    "@tauri-apps/cli": "^2",
-    "clsx": "^2.1.1",
-    "shadcn-svelte": "^1.4.2",
-    "svelte": "^5.56.3",
-    "svelte-check": "^4.6.0",
-    "tailwind-merge": "^3.6.0",
-    "tailwind-variants": "^3.2.2",
-    "tailwindcss": "^4.3.3",
-    "tw-animate-css": "^1.4.0",
-    "typescript": "~6.0.3",
-    "vite": "^8.0.16"
-  }
+	"name": "playbook-app",
+	"version": "0.1.0",
+	"type": "module",
+	"scripts": {
+		"dev": "vite dev",
+		"build": "vite build",
+		"preview": "vite preview",
+		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
+		"lint": "biome lint .",
+		"lint:fix": "biome lint --write .",
+		"format": "biome format --write .",
+		"check:biome": "biome check --write .",
+		"clippy": "cargo clippy --manifest-path ./src-tauri/Cargo.toml -- -D warnings",
+		"fmt:rust": "cargo fmt --manifest-path ./src-tauri/Cargo.toml",
+		"tauri": "tauri",
+		"prepare": "husky"
+	},
+	"lint-staged": {
+		"*": "biome check --write --no-errors-on-unmatched --files-ignore-unknown=true",
+		"src-tauri/**/*.rs": "cargo fmt --manifest-path ./src-tauri/Cargo.toml --"
+	},
+	"license": "MIT",
+	"dependencies": {
+		"@tauri-apps/api": "^2",
+		"@tauri-apps/plugin-opener": "^2"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "2.5.4",
+		"@fontsource-variable/inter": "^5.2.8",
+		"@lucide/svelte": "^1.24.0",
+		"@sveltejs/adapter-static": "latest",
+		"@sveltejs/kit": "latest",
+		"@sveltejs/vite-plugin-svelte": "^7.1.2",
+		"@tailwindcss/vite": "^4.3.3",
+		"@tauri-apps/cli": "^2",
+		"clsx": "^2.1.1",
+		"husky": "^9.1.7",
+		"lint-staged": "^17.0.8",
+		"shadcn-svelte": "^1.4.2",
+		"svelte": "^5.56.3",
+		"svelte-check": "^4.6.0",
+		"tailwind-merge": "^3.6.0",
+		"tailwind-variants": "^3.2.2",
+		"tailwindcss": "^4.3.3",
+		"tw-animate-css": "^1.4.0",
+		"typescript": "~6.0.3",
+		"vite": "^8.0.16"
+	}
 }
