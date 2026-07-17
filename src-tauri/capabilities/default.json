@@ -1,10 +1,15 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capability for the main window",
-  "windows": ["main"],
+  "description": "Capability for auth and overlay windows",
+  "windows": ["auth", "overlay"],
   "permissions": [
     "core:default",
-    "opener:default"
+    "opener:default",
+    "allow-save-session",
+    "allow-clear-session",
+    "allow-get-session",
+    "allow-show-auth",
+    "allow-show-overlay"
   ]
 }

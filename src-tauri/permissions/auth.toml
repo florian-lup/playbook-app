@@ -1,0 +1,24 @@
+[[permission]]
+identifier = "allow-save-session"
+description = "Allows saving the Supabase session to the OS keychain"
+commands.allow = ["save_session"]
+
+[[permission]]
+identifier = "allow-clear-session"
+description = "Allows clearing the Supabase session from the OS keychain"
+commands.allow = ["clear_session"]
+
+[[permission]]
+identifier = "allow-get-session"
+description = "Allows reading the Supabase session from the OS keychain"
+commands.allow = ["get_session"]
+
+[[permission]]
+identifier = "allow-show-auth"
+description = "Allows creating/showing the auth window and closing the overlay"
+commands.allow = ["show_auth"]
+
+[[permission]]
+identifier = "allow-show-overlay"
+description = "Allows creating/showing the overlay window and closing the auth window"
+commands.allow = ["show_overlay"]

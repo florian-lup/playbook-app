@@ -1,14 +1,30 @@
-// Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-#[tauri::command]
-fn greet(name: &str) -> String {
-    format!("Hello, {}! You've been greeted from Rust!", name)
-}
+mod auth;
+
+use auth::{
+    clear_session, create_window, get_session, has_stored_session, save_session, show_auth,
+    show_overlay,
+};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![greet])
+        .invoke_handler(tauri::generate_handler![
+            save_session,
+            clear_session,
+            get_session,
+            show_auth,
+            show_overlay,
+        ])
+        .setup(|app| {
+            let label = if has_stored_session() {
+                "overlay"
+            } else {
+                "auth"
+            };
+            create_window(app.handle(), label)?;
+            Ok(())
+        })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
