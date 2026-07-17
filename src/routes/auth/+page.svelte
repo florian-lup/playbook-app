@@ -1,6 +1,11 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import { errorMessage } from "$lib/auth/errors";
-  import { sendEmailOtp, verifyEmailOtp } from "$lib/auth/session";
+  import {
+    redirectIfAuthenticated,
+    sendEmailOtp,
+    verifyEmailOtp,
+  } from "$lib/auth/session";
 
   const OTP_EXPIRY_SECONDS = 5 * 60;
 
@@ -11,6 +16,10 @@
   let error = $state<string | null>(null);
   let expiresAt = $state<number | null>(null);
   let remainingSeconds = $state(0);
+
+  onMount(() => {
+    void redirectIfAuthenticated();
+  });
 
   let expiryLabel = $derived(
     remainingSeconds > 0
@@ -72,7 +81,9 @@
   }
 </script>
 
-<main class="m-0 flex min-h-screen flex-col items-center justify-center gap-4 p-6">
+<main
+  class="m-0 flex min-h-screen flex-col items-center justify-center gap-4 p-6"
+>
   <h1 class="text-2xl font-semibold text-foreground">Playbook</h1>
   <p class="text-muted-foreground">Sign in with your email</p>
 

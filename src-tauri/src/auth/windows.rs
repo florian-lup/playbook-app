@@ -53,5 +53,8 @@ pub async fn show_auth(app: AppHandle) -> Result<(), String> {
 
 #[tauri::command]
 pub async fn show_overlay(app: AppHandle) -> Result<(), String> {
+    if !super::has_stored_session() {
+        return Err("cannot show overlay without a stored session".into());
+    }
     switch_to(app, OVERLAY_LABEL, AUTH_LABEL).await
 }
