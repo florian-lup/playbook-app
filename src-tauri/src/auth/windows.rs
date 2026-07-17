@@ -30,17 +30,20 @@ pub fn create_window(app: &AppHandle, label: &str) -> Result<(), String> {
 }
 
 async fn switch_to(app: AppHandle, open_label: &str, close_label: &str) -> Result<(), String> {
+    // Create/show the target window first. Closing the caller window before the
+    // invoke resolves aborts the webview and surfaces a generic frontend error.
+    if let Some(window) = app.get_webview_window(open_label) {
+        window.show().map_err(|e| e.to_string())?;
+        window.set_focus().map_err(|e| e.to_string())?;
+    } else {
+        create_window(&app, open_label)?;
+    }
+
     if let Some(window) = app.get_webview_window(close_label) {
         window.close().map_err(|e| e.to_string())?;
     }
 
-    if let Some(window) = app.get_webview_window(open_label) {
-        window.show().map_err(|e| e.to_string())?;
-        window.set_focus().map_err(|e| e.to_string())?;
-        return Ok(());
-    }
-
-    create_window(&app, open_label)
+    Ok(())
 }
 
 #[tauri::command]
