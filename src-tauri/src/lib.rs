@@ -1,4 +1,5 @@
 mod auth;
+mod tray;
 
 use auth::{
     clear_session, create_window, get_session, has_stored_session, save_session, show_auth,
@@ -17,6 +18,8 @@ pub fn run() {
             show_overlay,
         ])
         .setup(|app| {
+            tray::setup(app)?;
+
             let label = if has_stored_session() {
                 "overlay"
             } else {
