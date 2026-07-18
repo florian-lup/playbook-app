@@ -11,6 +11,7 @@ When unsure about APIs, behavior, or framework conventions, look up docs instead
 
 - **Svelte / SvelteKit**: Use the Svelte MCP
 - **Supabase**: Use the Supabase MCP
+- **Libraries / frameworks / SDKs (general)**: Use the Context7 MCP — resolve the library ID, then query docs. Prefer this over training data for setup, API references, and code examples (e.g. Tauri, Rust crates, TypeScript libs).
 
 ## Skills
 
@@ -20,7 +21,9 @@ When unsure about APIs, behavior, or framework conventions, look up docs instead
 
 Use web search / fetch against official sources when MCP coverage is missing or incomplete:
 
-- **Rust**: [https://doc.rust-lang.org](https://doc.rust-lang.org), [https://docs.rs](https://docs.rs) (crate docs), Tauri docs at [https://tauri.app](https://tauri.app)
+- **Tauri 2**: [https://v2.tauri.app](https://v2.tauri.app)
+- **Svelte / SvelteKit**: [https://svelte.dev/docs](https://svelte.dev/docs)
+- **Rust**: [https://doc.rust-lang.org](https://doc.rust-lang.org), [https://docs.rs](https://docs.rs) (crate docs)
 - **TypeScript**: [https://www.typescriptlang.org/docs](https://www.typescriptlang.org/docs), MDN for DOM/Web APIs
 - **shadcn-svelte**: [https://shadcn-svelte.com/docs](https://shadcn-svelte.com/docs) when the skill does not cover the question
 
