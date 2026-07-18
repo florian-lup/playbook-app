@@ -1,6 +1,12 @@
-; Uninstall hooks for Playbook.
+; Installer/uninstaller hooks for Playbook.
 ; Keep the credential target in sync with src-tauri/src/auth/keychain.rs:
 ; keyring windows-native stores Entry::new(service, account) as "{account}.{service}".
+
+!macro NSIS_HOOK_POSTINSTALL
+  ; Advance past the InstFiles page without requiring "Next"
+  ; (same mechanism Tauri uses for passive installs).
+  SetAutoClose true
+!macroend
 
 !macro NSIS_HOOK_POSTUNINSTALL
   ; App data wipe is handled by Tauri when "Delete app data" is checked
@@ -10,4 +16,7 @@
     ; CRED_TYPE_GENERIC = 1
     System::Call 'advapi32::CredDeleteW(w "supabase_session.com.playbook.app", i 1, i 0)'
   ${EndIf}
+
+  ; Close the uninstaller when done (no finish page on uninstall).
+  SetAutoClose true
 !macroend

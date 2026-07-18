@@ -43,6 +43,7 @@ pub fn setup(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 pub(crate) fn show_window(app: &AppHandle) {
     for label in WINDOW_LABELS {
         if let Some(window) = app.get_webview_window(label) {
+            let _ = window.unminimize();
             let _ = window.show();
             let _ = window.set_focus();
             return;
