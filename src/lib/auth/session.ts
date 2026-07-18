@@ -2,6 +2,9 @@ import type { Session } from "@supabase/supabase-js";
 import { showAuthWindow, showOverlayWindow } from "$lib/auth/windows";
 import { supabase } from "$lib/supabase";
 
+/** How long an email OTP code remains valid for after being sent. */
+export const OTP_EXPIRY_SECONDS = 5 * 60;
+
 export async function sendEmailOtp(email: string) {
 	const { error } = await supabase.auth.signInWithOtp({
 		email,
