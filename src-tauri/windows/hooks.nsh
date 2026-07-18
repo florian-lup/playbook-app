@@ -1,0 +1,13 @@
+; Uninstall hooks for Playbook.
+; Keep the credential target in sync with src-tauri/src/auth/keychain.rs:
+; keyring windows-native stores Entry::new(service, account) as "{account}.{service}".
+
+!macro NSIS_HOOK_POSTUNINSTALL
+  ; App data wipe is handled by Tauri when "Delete app data" is checked
+  ; ($APPDATA\$BUNDLEID, $LOCALAPPDATA\$BUNDLEID, related registry keys).
+  ; Also remove the auth session from Windows Credential Manager.
+  ${If} $DeleteAppDataCheckboxState = 1
+    ; CRED_TYPE_GENERIC = 1
+    System::Call 'advapi32::CredDeleteW(w "supabase_session.com.playbook.app", i 1, i 0)'
+  ${EndIf}
+!macroend

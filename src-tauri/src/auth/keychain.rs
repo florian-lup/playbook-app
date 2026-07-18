@@ -7,6 +7,8 @@ use keyring::{Entry, Error as KeyringError};
 
 use super::StoredSession;
 
+/// Windows Credential Manager target is `{ACCOUNT}.{SERVICE}` (keyring windows-native).
+/// Keep in sync with `src-tauri/windows/hooks.nsh` uninstall cleanup.
 const SERVICE: &str = "com.playbook.app";
 const ACCOUNT: &str = "supabase_session";
 /// Windows Credential Manager blob limit (`CRED_MAX_CREDENTIAL_BLOB_SIZE` = 5*512).
