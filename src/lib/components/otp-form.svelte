@@ -5,7 +5,11 @@
 	import * as InputOTP from "$lib/components/ui/input-otp/index.js";
 	import { cn } from "$lib/utils.js";
 	import { errorMessage } from "$lib/auth/errors";
-	import { OTP_EXPIRY_SECONDS, sendEmailOtp, verifyEmailOtp } from "$lib/auth/session";
+	import {
+		OTP_EXPIRY_SECONDS,
+		sendEmailOtp,
+		verifyEmailOtp,
+	} from "$lib/auth/session";
 	import type { ComponentProps } from "svelte";
 
 	let {
@@ -77,10 +81,18 @@
 	}
 </script>
 
-<Card.Root class={cn("w-full max-w-sm bg-background/85 backdrop-blur-sm", className)} {...restProps}>
+<Card.Root
+	class={cn("w-full max-w-sm bg-background/70 ring-0", className)}
+	{...restProps}
+>
 	<Card.Header>
 		<Card.Title>Enter verification code</Card.Title>
-		<Card.Description>Code sent to {email} · {expiryLabel}</Card.Description>
+		<Card.Description>
+			<span class="block">Code sent to {email}</span>
+			<span class="block font-bold text-destructive">
+				{expiryLabel}
+			</span>
+		</Card.Description>
 	</Card.Header>
 	<Card.Content>
 		<form onsubmit={handleVerify}>

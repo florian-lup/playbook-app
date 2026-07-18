@@ -38,7 +38,7 @@
 	}
 </script>
 
-<Card.Root class="w-full max-w-sm bg-background/85 backdrop-blur-sm">
+<Card.Root class="w-full max-w-sm bg-background/70 ring-0">
 	<Card.Header>
 		<Card.Title class="text-2xl">Playbook</Card.Title>
 		<Card.Description>Enter your email to continue</Card.Description>
@@ -63,15 +63,14 @@
 					<Button type="submit" class="w-full" disabled={loading}>
 						{loading ? "Sending…" : "Continue"}
 					</Button>
-					<Field.Description class="text-center">
+					<Field.Description class="text-center ">
 						By clicking continue, you agree to our
 						<a href={TERMS_URL} onclick={(e) => openExternal(e, TERMS_URL)}
 							>Terms of Service</a
 						>
 						and
-						<a
-							href={PRIVACY_URL}
-							onclick={(e) => openExternal(e, PRIVACY_URL)}>Privacy Policy</a
+						<a href={PRIVACY_URL} onclick={(e) => openExternal(e, PRIVACY_URL)}
+							>Privacy Policy</a
 						>.
 					</Field.Description>
 				</Field.Field>
