@@ -40,7 +40,7 @@ pub fn setup(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-fn show_window(app: &AppHandle) {
+pub(crate) fn show_window(app: &AppHandle) {
     for label in WINDOW_LABELS {
         if let Some(window) = app.get_webview_window(label) {
             let _ = window.show();
