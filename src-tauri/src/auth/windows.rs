@@ -1,7 +1,14 @@
+use std::time::Duration;
+
 use tauri::{AppHandle, Manager, WebviewWindowBuilder};
+use tokio::sync::Mutex;
 
 const AUTH_LABEL: &str = "auth";
 const OVERLAY_LABEL: &str = "overlay";
+
+/// Serialize create/show/hide/close so concurrent `show_auth` / `show_overlay`
+/// invokes cannot race past the "window exists?" check and open duplicates.
+static WINDOW_SWITCH_LOCK: Mutex<()> = Mutex::const_new(());
 
 fn window_config(
     app: &AppHandle,
@@ -30,8 +37,9 @@ pub fn create_window(app: &AppHandle, label: &str) -> Result<(), String> {
 }
 
 async fn switch_to(app: AppHandle, open_label: &str, close_label: &str) -> Result<(), String> {
-    // Create/show the target window first. Closing the caller window before the
-    // invoke resolves aborts the webview and surfaces a generic frontend error.
+    let guard = WINDOW_SWITCH_LOCK.lock().await;
+
+    // Create/show the target first so the UI can switch before the caller goes away.
     if let Some(window) = app.get_webview_window(open_label) {
         window.show().map_err(|e| e.to_string())?;
         window.set_focus().map_err(|e| e.to_string())?;
@@ -39,8 +47,28 @@ async fn switch_to(app: AppHandle, open_label: &str, close_label: &str) -> Resul
         create_window(&app, open_label)?;
     }
 
-    if let Some(window) = app.get_webview_window(close_label) {
-        window.close().map_err(|e| e.to_string())?;
+    let to_close = app.get_webview_window(close_label);
+    if let Some(ref window) = to_close {
+        // Hide (don't destroy) so the invoke response can still reach the caller.
+        window.hide().map_err(|e| e.to_string())?;
+    }
+
+    drop(guard);
+
+    if to_close.is_some() {
+        let app = app.clone();
+        let close_label = close_label.to_string();
+        tauri::async_runtime::spawn(async move {
+            // Let the command complete and deliver IPC while the caller is only hidden.
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            let _guard = WINDOW_SWITCH_LOCK.lock().await;
+            if let Some(window) = app.get_webview_window(&close_label) {
+                // A later opposite switch may have re-shown this window — leave it alone.
+                if matches!(window.is_visible(), Ok(false)) {
+                    let _ = window.close();
+                }
+            }
+        });
     }
 
     Ok(())

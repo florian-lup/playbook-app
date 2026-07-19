@@ -31,7 +31,7 @@ export async function verifyEmailOtp(email: string, token: string) {
 export async function signOut() {
 	const { error } = await supabase.auth.signOut();
 	if (error) throw error;
-	await showAuthWindow();
+	// Window switch is handled by startAuthListener on SIGNED_OUT.
 }
 
 /**
