@@ -21,7 +21,7 @@ This is a Tauri 2 app: a SvelteKit frontend at the repo root and a Rust backend 
 │   ├── app.css
 │   ├── lib/
 │   │   ├── auth/         # Session, storage, window helpers, auth errors
-│   │   ├── components/   # App + shadcn components ($lib/components; create when needed)
+│   │   ├── components/   # Shared app components ($lib/components) — used by 2+ routes
 │   │   │   └── ui/       # Generated shadcn UI primitives
 │   │   ├── hooks/        # Shared Svelte hooks ($lib/hooks)
 │   │   ├── supabase.ts   # Supabase client
@@ -31,9 +31,11 @@ This is a Tauri 2 app: a SvelteKit frontend at the repo root and a Rust backend 
 │       ├── +layout.svelte
 │       ├── +page.svelte
 │       ├── auth/         # Auth window UI (tauri window label: auth)
-│       │   └── +page.svelte
+│       │   ├── +page.svelte
+│       │   └── …         # Auth-only components (e.g. login-form, otp-form)
 │       └── overlay/      # Overlay window UI (tauri window label: overlay)
-│           └── +page.svelte
+│           ├── +page.svelte
+│           └── …         # Overlay-only components (e.g. menu, header)
 └── src-tauri/            # Rust / Tauri backend (Cargo project)
     ├── Cargo.toml
     ├── Cargo.lock
@@ -64,11 +66,20 @@ This is a Tauri 2 app: a SvelteKit frontend at the repo root and a Rust backend 
 - Put Rust app logic in `src-tauri/src/lib.rs` and modules split from it (`auth/`, `tray.rs`). Keep `main.rs` as the thin desktop entry that calls `playbook_app_lib::run()` — that name matches `[lib.name]` in `Cargo.toml`.
 - Frontend aliases (from `components.json`): `$lib`, `$lib/components`, `$lib/components/ui`, `$lib/hooks`, `$lib/utils`.
 
+## Component placement
+
+SvelteKit ignores non-`+` files in route directories, so route-only UI can live next to the page that uses it.
+
+- **One route** → colocate under that route (e.g. `routes/overlay/menu.svelte`, `routes/auth/login-form.svelte`)
+- **Two or more routes** → `$lib/components`
+- **Design-system primitives** (shadcn) → `$lib/components/ui`
+- Prefer colocating first; promote to `$lib` only when a second consumer appears
+
 ## Rules
 
 - Frontend UI lives under `src/` (SvelteKit); native/backend logic lives under `src-tauri/`
 - New pages and layouts go in `src/routes/` — auth UI under `routes/auth/`, overlay under `routes/overlay/`
-- Shared frontend code goes in `src/lib/` — auth helpers in `auth/`, components in `components/`, primitives in `components/ui/`, hooks in `hooks/`
+- Route-only components colocate in that route directory; shared frontend code goes in `src/lib/` — auth helpers in `auth/`, cross-route components in `components/`, primitives in `components/ui/`, hooks in `hooks/`
 - New Tauri commands go in a Rust module under `src-tauri/src/` (prefer splitting from `lib.rs`), register them in `lib.rs` `invoke_handler`, define ACL entries in `src-tauri/permissions/`, and allow them in `src-tauri/capabilities/`
 - Do not put business logic in `src-tauri/src/main.rs` — modify `lib.rs` or modules instead
 - Propose new subdirectories when an existing one isn't a good fit — don't force unrelated code into the wrong place

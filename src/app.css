@@ -117,7 +117,14 @@
 }
 
 @layer base {
-	body {
-		@apply min-h-svh bg-background text-foreground;
+	/* Windows: enable drag on custom titlebars (undecorated windows) */
+	[data-tauri-drag-region] {
+		-webkit-app-region: drag;
+	}
+
+	[data-tauri-drag-region] button,
+	[data-tauri-drag-region] a,
+	[data-tauri-drag-region] input {
+		-webkit-app-region: no-drag;
 	}
 }

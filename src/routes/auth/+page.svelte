@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from "svelte";
-	import LoginForm from "$lib/components/login-form.svelte";
-	import OtpForm from "$lib/components/otp-form.svelte";
+	import LoginForm from "./login-form.svelte";
+	import OtpForm from "./otp-form.svelte";
 	import {
 		OTP_EXPIRY_SECONDS,
 		redirectIfAuthenticated,
