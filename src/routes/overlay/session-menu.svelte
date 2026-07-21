@@ -1,0 +1,101 @@
+<script lang="ts">
+	import PowerIcon from "@lucide/svelte/icons/power";
+	import LogOutIcon from "@lucide/svelte/icons/log-out";
+	import RotateCwIcon from "@lucide/svelte/icons/rotate-cw";
+	import { exit, relaunch } from "@tauri-apps/plugin-process";
+	import { Button, buttonVariants } from "$lib/components/ui/button/index.js";
+	import * as Popover from "$lib/components/ui/popover/index.js";
+	import { Separator } from "$lib/components/ui/separator/index.js";
+	import { cn } from "$lib/utils.js";
+	import { errorMessage } from "$lib/auth/errors";
+	import { signOut } from "$lib/auth/session";
+
+	let {
+		onerror,
+	}: {
+		onerror?: (message: string) => void;
+	} = $props();
+
+	let open = $state(false);
+	let loading = $state(false);
+
+	async function handleSignOut() {
+		open = false;
+		loading = true;
+		try {
+			await signOut();
+		} catch (e) {
+			onerror?.(errorMessage(e, "Failed to sign out"));
+		} finally {
+			loading = false;
+		}
+	}
+
+	async function handleRestart() {
+		open = false;
+		try {
+			await relaunch();
+		} catch (e) {
+			onerror?.(errorMessage(e, "Failed to restart"));
+		}
+	}
+
+	async function handleQuit() {
+		open = false;
+		try {
+			await exit(0);
+		} catch (e) {
+			onerror?.(errorMessage(e, "Failed to quit"));
+		}
+	}
+</script>
+
+<Popover.Root bind:open>
+	<Popover.Trigger
+		class={cn(
+			buttonVariants({ variant: "ghost", size: "icon-sm" }),
+			"rounded-md",
+		)}
+		aria-label="Session menu"
+		disabled={loading}
+	>
+		<PowerIcon />
+	</Popover.Trigger>
+	<Popover.Content align="end" class="w-44 gap-1 p-1 rounded-lg">
+		<Popover.Title class="sr-only">Session options</Popover.Title>
+		<Button
+			type="button"
+			variant="ghost"
+			size="sm"
+			class="w-full justify-start rounded-md"
+			disabled={loading}
+			onclick={handleSignOut}
+		>
+			<LogOutIcon data-icon="inline-start" />
+			Sign out
+		</Button>
+		<Button
+			type="button"
+			variant="ghost"
+			size="sm"
+			class="w-full justify-start rounded-md"
+			disabled={loading}
+			onclick={handleRestart}
+		>
+			<RotateCwIcon data-icon="inline-start" />
+			Restart
+		</Button>
+		<Separator />
+		<Button
+			type="button"
+			variant="destructive"
+			size="sm"
+			class="w-full justify-start rounded-md"
+			disabled={loading}
+			onclick={handleQuit}
+		>
+			<PowerIcon data-icon="inline-start" />
+			Quit
+		</Button>
+	</Popover.Content>
+</Popover.Root>

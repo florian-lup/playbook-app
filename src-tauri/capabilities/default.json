@@ -2,7 +2,10 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Capability for auth and overlay windows",
-  "windows": ["auth", "overlay"],
+  "windows": [
+    "auth",
+    "overlay"
+  ],
   "permissions": [
     "core:default",
     "opener:default",
@@ -10,6 +13,7 @@
     "allow-clear-session",
     "allow-get-session",
     "allow-show-auth",
-    "allow-show-overlay"
+    "allow-show-overlay",
+    "process:default"
   ]
 }
