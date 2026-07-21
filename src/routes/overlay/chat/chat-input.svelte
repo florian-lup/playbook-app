@@ -1,0 +1,61 @@
+<script lang="ts">
+	import ArrowUpIcon from "@lucide/svelte/icons/arrow-up";
+	import * as InputGroup from "$lib/components/ui/input-group/index.js";
+
+	let {
+		hasMessages = false,
+		onsend,
+	}: {
+		hasMessages?: boolean;
+		onsend?: (message: string) => void;
+	} = $props();
+
+	let message = $state("");
+	const canSend = $derived(message.trim().length > 0);
+	const placeholder = $derived(hasMessages ? "Follow up…" : "Ask anything…");
+
+	function send() {
+		const trimmed = message.trim();
+		if (!trimmed) return;
+		onsend?.(trimmed);
+		message = "";
+	}
+
+	function handleKeydown(event: KeyboardEvent) {
+		if (event.key === "Enter" && !event.shiftKey) {
+			event.preventDefault();
+			send();
+		}
+	}
+</script>
+
+<form
+	class="w-full"
+	onsubmit={(event) => {
+		event.preventDefault();
+		send();
+	}}
+>
+	<InputGroup.Root>
+		<InputGroup.Input
+			type="text"
+			{placeholder}
+			aria-label="Message"
+			autocomplete="off"
+			class="text-sm"
+			bind:value={message}
+			onkeydown={handleKeydown}
+		/>
+		<InputGroup.Addon align="inline-end">
+			<InputGroup.Button
+				type="submit"
+				variant="default"
+				size="icon-xs"
+				disabled={!canSend}
+				aria-label="Send message"
+			>
+				<ArrowUpIcon />
+			</InputGroup.Button>
+		</InputGroup.Addon>
+	</InputGroup.Root>
+</form>
