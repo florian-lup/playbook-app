@@ -30,7 +30,9 @@
 </script>
 
 {#if ready}
-  <main class="m-0 flex h-svh flex-col text-sm bg-background/50 rounded-lg">
+  <main
+    class="m-0 flex h-svh flex-col text-sm bg-background/70 text-foreground rounded-lg"
+  >
     <header class="flex shrink-0 items-center justify-between px-3 py-2">
       <p class="font-medium text-foreground">Playbook Overlay</p>
       <div
@@ -57,7 +59,7 @@
     </div>
     <footer class="flex shrink-0 items-center justify-end px-1 pb-1">
       <Move3dIcon
-        class="size-4 -rotate-90 text-muted-foreground/60"
+        class="size-3 -rotate-90 text-muted-foreground/60"
         aria-hidden="true"
       />
       <span class="sr-only">Window can be resized</span>
