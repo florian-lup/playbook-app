@@ -61,7 +61,10 @@
 	>
 		<PowerIcon />
 	</Popover.Trigger>
-	<Popover.Content align="end" class="w-44 gap-1 p-1 rounded-lg shadow-none">
+	<Popover.Content
+		align="end"
+		class="w-44 gap-1 p-1 rounded-lg shadow-none ring-0"
+	>
 		<Popover.Title class="sr-only">Session options</Popover.Title>
 		<Button
 			type="button"

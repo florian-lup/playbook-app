@@ -8,6 +8,7 @@
 	import ChatInput from "./chat/chat-input.svelte";
 	import ChatMessages, { type ChatMessage } from "./chat/chat-messages.svelte";
 	import SessionMenu from "./session-menu.svelte";
+	import SettingsDialog from "./settings/settings-dialog.svelte";
 
 	let ready = $state(false);
 	let error = $state<string | null>(null);
@@ -52,6 +53,7 @@
 				>
 					<SquarePenIcon />
 				</Button>
+				<SettingsDialog />
 				<SessionMenu onerror={(message) => (error = message)} />
 				<div
 					data-tauri-drag-region
@@ -64,7 +66,7 @@
 		</header>
 
 		<section
-			class="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-3"
+			class="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain chat-scrollbar px-3"
 			aria-label="Chat messages"
 		>
 			{#if error}
@@ -73,15 +75,15 @@
 			<ChatMessages {messages} />
 		</section>
 
-		<div class="flex shrink-0 flex-col gap-1 px-3 pb-1">
+		<div class="shrink-0 px-3">
 			<ChatInput hasMessages={messages.length > 0} onsend={handleSend} />
-			<footer class="flex items-center justify-end">
-				<Move3dIcon
-					class="size-3 -rotate-90 text-muted-foreground/60"
-					aria-hidden="true"
-				/>
-				<span class="sr-only">Window can be resized</span>
-			</footer>
 		</div>
+		<footer class="flex items-center justify-end pb-1.5 px-1.5">
+			<Move3dIcon
+				class="size-3 -rotate-90 text-muted-foreground/60"
+				aria-hidden="true"
+			/>
+			<span class="sr-only">Window can be resized</span>
+		</footer>
 	</main>
 {/if}
