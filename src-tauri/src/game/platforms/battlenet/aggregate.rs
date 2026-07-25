@@ -35,19 +35,7 @@ pub fn load_display_names() -> HashMap<String, String> {
 }
 
 fn aggregate_path() -> PathBuf {
-    #[cfg(windows)]
-    {
-        std::env::var_os("PROGRAMDATA")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| PathBuf::from(r"C:\ProgramData"))
-            .join("Battle.net")
-            .join("Agent")
-            .join("aggregate.json")
-    }
-    #[cfg(not(windows))]
-    {
-        PathBuf::from("/ProgramData/Battle.net/Agent/aggregate.json")
-    }
+    super::agent_dir().join("aggregate.json")
 }
 
 /// Resolve a display name from aggregate entries using product code and/or uid.

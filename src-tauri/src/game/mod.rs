@@ -18,8 +18,6 @@ pub struct DetectedGame {
     pub version: Option<String>,
     /// Platform key: `battlenet`, …
     pub platform: String,
-    /// Header label, e.g. `WoW Classic Era 1.15.9`.
-    pub display_label: String,
 }
 
 #[tauri::command]

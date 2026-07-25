@@ -27,22 +27,10 @@ pub fn load_installed_products() -> Vec<InstalledProduct> {
 }
 
 fn agent_product_db_path() -> PathBuf {
-    #[cfg(windows)]
-    {
-        std::env::var_os("PROGRAMDATA")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| PathBuf::from(r"C:\ProgramData"))
-            .join("Battle.net")
-            .join("Agent")
-            .join("product.db")
-    }
-    #[cfg(not(windows))]
-    {
-        PathBuf::from("/ProgramData/Battle.net/Agent/product.db")
-    }
+    super::agent_dir().join("product.db")
 }
 
-pub fn parse_product_db(data: &[u8]) -> Vec<InstalledProduct> {
+fn parse_product_db(data: &[u8]) -> Vec<InstalledProduct> {
     let mut products = Vec::new();
     let mut i = 0;
     while i < data.len() {

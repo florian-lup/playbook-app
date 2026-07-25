@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { onMount } from "svelte";
-	import { getDetectedGame, type DetectedGame } from "$lib/game";
+	import { displayLabel, getDetectedGame, type DetectedGame } from "$lib/game";
 
 	const POLL_MS = 3000;
 
-	let game = $state<DetectedGame | null>(null);
+	let game = $state.raw<DetectedGame | null>(null);
 
 	onMount(() => {
 		let cancelled = false;
@@ -26,13 +26,12 @@
 			clearInterval(id);
 		};
 	});
+
+	const label = $derived(game ? displayLabel(game) : null);
 </script>
 
-{#if game}
-	<span
-		class="min-w-0 truncate text-xs text-muted-foreground"
-		title={game.displayLabel}
-	>
-		{game.displayLabel}
+{#if label}
+	<span class="min-w-0 truncate text-xs text-muted-foreground" title={label}>
+		{label}
 	</span>
 {/if}

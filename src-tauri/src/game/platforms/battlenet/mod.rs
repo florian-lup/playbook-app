@@ -1,7 +1,8 @@
 mod aggregate;
 mod product_db;
 
-use std::path::Path;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 
 use crate::game::process::RunningProcess;
 use crate::game::version::{file_version, shorten_patch};
@@ -10,37 +11,57 @@ use crate::game::DetectedGame;
 use aggregate::{load_display_names, resolve_name};
 use product_db::{load_installed_products, path_under_install, InstalledProduct};
 
-/// Match a running process to an installed Battle.net product via Agent `product.db`.
-/// Display names come from Agent `aggregate.json` (no hand-maintained title list).
-pub fn match_process(proc: &RunningProcess) -> Option<DetectedGame> {
+/// `%ProgramData%\Battle.net\Agent` (Windows) — shared by product.db / aggregate.json.
+fn agent_dir() -> PathBuf {
+    #[cfg(windows)]
+    {
+        std::env::var_os("PROGRAMDATA")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from(r"C:\ProgramData"))
+            .join("Battle.net")
+            .join("Agent")
+    }
+    #[cfg(not(windows))]
+    {
+        PathBuf::from("/ProgramData/Battle.net/Agent")
+    }
+}
+
+/// Match running processes to installed Battle.net products (Agent files loaded once).
+pub fn detect(processes: &[&RunningProcess]) -> Option<DetectedGame> {
     let products = load_installed_products();
     if products.is_empty() {
         return None;
     }
 
-    let product = find_product_for_path(&products, &proc.path)?;
     let names = load_display_names();
-    let name = resolve_name(&names, &product.product_code, &product.uid)
+    processes
+        .iter()
+        .copied()
+        .find_map(|proc| match_process(proc, &products, &names))
+}
+
+fn match_process(
+    proc: &RunningProcess,
+    products: &[InstalledProduct],
+    names: &HashMap<String, String>,
+) -> Option<DetectedGame> {
+    let product = find_product_for_path(products, &proc.path)?;
+    let name = resolve_name(names, &product.product_code, &product.uid)
         .unwrap_or_else(|| product.product_code.clone());
 
     let version = product
         .version
         .as_deref()
-        .map(shorten_battlenet_version)
+        .map(shorten_patch)
         .filter(|v| !v.is_empty())
         .or_else(|| file_version(&proc.path).map(|v| shorten_patch(&v)));
-
-    let display_label = match &version {
-        Some(v) => format!("{name} {v}"),
-        None => name.clone(),
-    };
 
     Some(DetectedGame {
         id: format!("battlenet:{}", product.product_code),
         name,
         version,
         platform: "battlenet".into(),
-        display_label,
     })
 }
 
@@ -100,28 +121,13 @@ fn parse_flavor_info(text: &str) -> Option<String> {
         .filter(|code| !code.is_empty())
 }
 
-/// Prefer a readable patch when the Agent stores long build strings.
-/// e.g. `36.0.3.247416.246003` → `36.0.3`, `12.0.7.68887` → `12.0.7`.
-fn shorten_battlenet_version(version: &str) -> String {
-    let cleaned = version.trim();
-    let parts: Vec<&str> = cleaned.split('.').collect();
-    if parts.len() >= 3
-        && parts[..3]
-            .iter()
-            .all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit()))
-    {
-        return format!("{}.{}.{}", parts[0], parts[1], parts[2]);
-    }
-    cleaned.to_string()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn shortens_hearthstone_style_version() {
-        assert_eq!(shorten_battlenet_version("36.0.3.247416.246003"), "36.0.3");
+        assert_eq!(shorten_patch("36.0.3.247416.246003"), "36.0.3");
     }
 
     #[test]

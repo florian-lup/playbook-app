@@ -29,21 +29,12 @@ pub fn list_processes() -> Vec<RunningProcess> {
         .collect()
 }
 
-/// Launchers, overlays, and crash helpers that are not the game itself.
+/// Launchers and crash helpers that are not the game itself.
 pub fn is_helper_process(proc: &RunningProcess) -> bool {
     let name = proc.name.to_ascii_lowercase();
     let name = name.trim_end_matches(".exe");
 
-    matches!(
-        name,
-        "battle.net"
-            | "agent"
-            | "unitycrashhandler"
-            | "unitycrashhandler64"
-            | "unitycrashhandler32"
-            | "crashpad_handler"
-            | "epicgameslauncher"
-            | "epicwebhelper"
-    ) || name.contains("crashhandler")
+    matches!(name, "battle.net" | "agent" | "crashpad_handler")
+        || name.contains("crashhandler")
         || name.contains("crashreporter")
 }

@@ -5,8 +5,12 @@ export type DetectedGame = {
 	name: string;
 	version: string | null;
 	platform: string;
-	displayLabel: string;
 };
+
+/** Header label, e.g. `WoW Classic Era 1.15.9`. */
+export function displayLabel(game: DetectedGame): string {
+	return game.version ? `${game.name} ${game.version}` : game.name;
+}
 
 /** Poll the native process scanner for the active known game. */
 export async function getDetectedGame(): Promise<DetectedGame | null> {
