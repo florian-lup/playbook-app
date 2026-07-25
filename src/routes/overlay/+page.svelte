@@ -9,6 +9,7 @@
 	import ChatMessages, { type ChatMessage } from "./chat/chat-messages.svelte";
 	import SessionMenu from "./session-menu.svelte";
 	import SettingsDialog from "./settings/settings-dialog.svelte";
+	import GameStatus from "./game-status.svelte";
 
 	let ready = $state(false);
 	let error = $state<string | null>(null);
@@ -39,9 +40,12 @@
 	<main
 		class="m-0 flex h-svh flex-col overflow-hidden rounded-lg bg-background/70 text-sm text-foreground"
 	>
-		<header class="flex shrink-0 items-center justify-between px-3 py-2">
-			<p class="font-medium text-foreground">Playbook</p>
-			<div class="flex items-center gap-1">
+		<header class="flex shrink-0 items-center justify-between gap-2 px-3 py-2">
+			<div class="flex min-w-0 items-center gap-2">
+				<img src="/favicon.png" alt="Playbook" class="size-5 shrink-0" />
+				<GameStatus />
+			</div>
+			<div class="flex shrink-0 items-center gap-1">
 				<Button
 					type="button"
 					variant="ghost"

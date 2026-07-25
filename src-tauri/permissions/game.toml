@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-get-detected-game"
+description = "Allows reading the currently detected game from running processes"
+commands.allow = ["get_detected_game"]

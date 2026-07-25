@@ -1,10 +1,12 @@
 mod auth;
+mod game;
 mod tray;
 
 use auth::{
     clear_session, create_window, get_session, has_stored_session, save_session, show_auth,
     show_overlay,
 };
+use game::get_detected_game;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -25,6 +27,7 @@ pub fn run() {
             get_session,
             show_auth,
             show_overlay,
+            get_detected_game,
         ])
         .setup(|app| {
             tray::setup(app)?;
