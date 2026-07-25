@@ -14,6 +14,8 @@
 	let ready = $state(false);
 	let error = $state<string | null>(null);
 	let messages = $state<ChatMessage[]>([]);
+	let soundEffects = $state(true);
+	let replyGeneration = 0;
 
 	onMount(() => {
 		void (async () => {
@@ -23,6 +25,7 @@
 	});
 
 	function handleNewChat() {
+		replyGeneration += 1;
 		messages = [];
 		error = null;
 	}
@@ -33,6 +36,22 @@
 			role: "user",
 			content,
 		});
+
+		const generation = replyGeneration;
+		setTimeout(() => {
+			if (generation !== replyGeneration) return;
+
+			messages.push({
+				id: crypto.randomUUID(),
+				role: "assistant",
+				content: "Got it — I'll help with that once the coach is wired up.",
+			});
+
+			if (soundEffects) {
+				const audio = new Audio("/success-chime.mp3");
+				void audio.play().catch(() => {});
+			}
+		}, 3000);
 	}
 </script>
 
@@ -57,7 +76,7 @@
 				>
 					<SquarePenIcon />
 				</Button>
-				<SettingsDialog />
+				<SettingsDialog bind:soundEffects />
 				<SessionMenu onerror={(message) => (error = message)} />
 				<div
 					data-tauri-drag-region

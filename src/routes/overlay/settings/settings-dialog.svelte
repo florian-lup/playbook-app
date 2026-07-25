@@ -8,9 +8,10 @@
 	import * as ToggleGroup from "$lib/components/ui/toggle-group/index.js";
 	import { cn } from "$lib/utils.js";
 
+	let { soundEffects = $bindable(true) }: { soundEffects?: boolean } = $props();
+
 	let alwaysOnTop = $state(true);
 	let launchAtStartup = $state(false);
-	let soundEffects = $state(true);
 	let opacity = $state(70);
 	let theme = $state("system");
 </script>
