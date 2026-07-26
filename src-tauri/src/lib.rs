@@ -1,5 +1,6 @@
 mod auth;
 mod game;
+mod settings;
 mod tray;
 
 use auth::{
@@ -16,9 +17,11 @@ pub fn run() {
 
     #[cfg(desktop)]
     {
-        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            tray::show_window(app);
-        }));
+        builder = builder
+            .plugin(tauri_plugin_autostart::Builder::new().build())
+            .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+                tray::show_window(app);
+            }));
     }
 
     builder

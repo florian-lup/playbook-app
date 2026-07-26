@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capability for auth and overlay windows",
+  "description": "Shared capability for auth and overlay windows",
   "windows": [
     "auth",
     "overlay"
@@ -14,8 +14,6 @@
     "allow-get-session",
     "allow-show-auth",
     "allow-show-overlay",
-    "allow-get-detected-game",
-    "process:default",
-    "store:default"
+    "process:default"
   ]
 }

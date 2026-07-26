@@ -3,6 +3,8 @@ use std::time::Duration;
 use tauri::{AppHandle, Manager, WebviewWindowBuilder};
 use tokio::sync::Mutex;
 
+use crate::settings;
+
 const AUTH_LABEL: &str = "auth";
 const OVERLAY_LABEL: &str = "overlay";
 
@@ -29,10 +31,13 @@ pub fn create_window(app: &AppHandle, label: &str) -> Result<(), String> {
     }
 
     let config = window_config(app, label)?;
-    WebviewWindowBuilder::from_config(app, &config)
-        .map_err(|e| e.to_string())?
-        .build()
-        .map_err(|e| e.to_string())?;
+    let mut builder = WebviewWindowBuilder::from_config(app, &config).map_err(|e| e.to_string())?;
+
+    if label == OVERLAY_LABEL {
+        builder = builder.always_on_top(settings::always_on_top(app));
+    }
+
+    builder.build().map_err(|e| e.to_string())?;
     Ok(())
 }
 

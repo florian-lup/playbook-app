@@ -7,6 +7,8 @@
 	import { ensureValidSession } from "$lib/auth/session";
 	import {
 		DEFAULT_SETTINGS,
+		loadAlwaysOnTop,
+		loadLaunchAtStartup,
 		loadSoundEffects,
 	} from "$lib/settings/store";
 	import ChatInput from "./chat/chat-input.svelte";
@@ -19,15 +21,26 @@
 	let error = $state<string | null>(null);
 	let messages = $state<ChatMessage[]>([]);
 	let soundEffects = $state(DEFAULT_SETTINGS.soundEffects);
+	let launchAtStartup = $state(DEFAULT_SETTINGS.launchAtStartup);
+	let alwaysOnTop = $state(DEFAULT_SETTINGS.alwaysOnTop);
 	let replyGeneration = 0;
 
 	onMount(() => {
 		void (async () => {
-			const [session, loadedSoundEffects] = await Promise.all([
+			const [
+				session,
+				loadedSoundEffects,
+				loadedLaunchAtStartup,
+				loadedAlwaysOnTop,
+			] = await Promise.all([
 				ensureValidSession(),
 				loadSoundEffects().catch(() => DEFAULT_SETTINGS.soundEffects),
+				loadLaunchAtStartup().catch(() => DEFAULT_SETTINGS.launchAtStartup),
+				loadAlwaysOnTop().catch(() => DEFAULT_SETTINGS.alwaysOnTop),
 			]);
 			soundEffects = loadedSoundEffects;
+			launchAtStartup = loadedLaunchAtStartup;
+			alwaysOnTop = loadedAlwaysOnTop;
 			if (session) ready = true;
 		})();
 	});
@@ -84,7 +97,11 @@
 				>
 					<SquarePenIcon />
 				</Button>
-				<SettingsDialog bind:soundEffects />
+				<SettingsDialog
+					bind:soundEffects
+					bind:launchAtStartup
+					bind:alwaysOnTop
+				/>
 				<SessionMenu onerror={(message) => (error = message)} />
 				<div
 					data-tauri-drag-region

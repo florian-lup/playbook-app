@@ -8,6 +8,7 @@
 	import type { Component } from "svelte";
 	import { Button, buttonVariants } from "$lib/components/ui/button/index.js";
 	import * as Dialog from "$lib/components/ui/dialog/index.js";
+	import { DEFAULT_SETTINGS } from "$lib/settings/store";
 	import { cn } from "$lib/utils.js";
 	import AppearanceSettings from "./appearance-settings.svelte";
 	import KeybindingsSettings from "./keybindings-settings.svelte";
@@ -41,12 +42,18 @@
 		},
 	];
 
-	let { soundEffects = $bindable(false) }: { soundEffects?: boolean } = $props();
+	let {
+		soundEffects = $bindable(false),
+		launchAtStartup = $bindable(DEFAULT_SETTINGS.launchAtStartup),
+		alwaysOnTop = $bindable(DEFAULT_SETTINGS.alwaysOnTop),
+	}: {
+		soundEffects?: boolean;
+		launchAtStartup?: boolean;
+		alwaysOnTop?: boolean;
+	} = $props();
 
 	let open = $state(false);
 	let activeSection = $state<SettingsSection | null>(null);
-	let alwaysOnTop = $state(true);
-	let launchAtStartup = $state(false);
 	let opacity = $state(70);
 	let theme = $state("system");
 
