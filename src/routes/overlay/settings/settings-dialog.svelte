@@ -1,22 +1,65 @@
 <script lang="ts">
+	import ArrowLeftIcon from "@lucide/svelte/icons/arrow-left";
+	import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
+	import KeyboardIcon from "@lucide/svelte/icons/keyboard";
+	import MonitorIcon from "@lucide/svelte/icons/monitor";
+	import PaletteIcon from "@lucide/svelte/icons/palette";
 	import SettingsIcon from "@lucide/svelte/icons/settings";
-	import { buttonVariants } from "$lib/components/ui/button/index.js";
+	import type { Component } from "svelte";
+	import { Button, buttonVariants } from "$lib/components/ui/button/index.js";
 	import * as Dialog from "$lib/components/ui/dialog/index.js";
-	import * as Field from "$lib/components/ui/field/index.js";
-	import { Slider } from "$lib/components/ui/slider/index.js";
-	import { Switch } from "$lib/components/ui/switch/index.js";
-	import * as ToggleGroup from "$lib/components/ui/toggle-group/index.js";
 	import { cn } from "$lib/utils.js";
+	import AppearanceSettings from "./appearance-settings.svelte";
+	import KeybindingsSettings from "./keybindings-settings.svelte";
+	import SystemSettings from "./system-settings.svelte";
+
+	type SettingsSection = "appearance" | "system" | "keybindings";
+
+	const sections: {
+		id: SettingsSection;
+		label: string;
+		description: string;
+		icon: Component;
+	}[] = [
+		{
+			id: "appearance",
+			label: "Appearance",
+			description: "Theme, opacity, and sound",
+			icon: PaletteIcon,
+		},
+		{
+			id: "system",
+			label: "System",
+			description: "Window and startup behavior",
+			icon: MonitorIcon,
+		},
+		{
+			id: "keybindings",
+			label: "Keybindings",
+			description: "Keyboard shortcuts",
+			icon: KeyboardIcon,
+		},
+	];
 
 	let { soundEffects = $bindable(true) }: { soundEffects?: boolean } = $props();
 
+	let open = $state(false);
+	let activeSection = $state<SettingsSection | null>(null);
 	let alwaysOnTop = $state(true);
 	let launchAtStartup = $state(false);
 	let opacity = $state(70);
 	let theme = $state("system");
+
+	const activeSectionMeta = $derived(
+		sections.find((section) => section.id === activeSection) ?? null,
+	);
+
+	function handleOpenChange(isOpen: boolean) {
+		if (!isOpen) activeSection = null;
+	}
 </script>
 
-<Dialog.Root>
+<Dialog.Root bind:open onOpenChange={handleOpenChange}>
 	<Dialog.Trigger
 		type="button"
 		class={cn(
@@ -30,65 +73,63 @@
 	<Dialog.Content
 		class="max-h-[calc(100%-2rem)] overflow-y-auto rounded-lg shadow-none ring-0 chat-scrollbar"
 	>
-		<Dialog.Header>
-			<Dialog.Title>Settings</Dialog.Title>
-			<Dialog.Description>Manage your Playbook preferences.</Dialog.Description>
-		</Dialog.Header>
+		{#if activeSection === null}
+			<Dialog.Header>
+				<Dialog.Title>Settings</Dialog.Title>
+				<Dialog.Description>Manage your Playbook preferences.</Dialog.Description>
+			</Dialog.Header>
 
-		<Field.Group>
-			<Field.Field orientation="horizontal">
-				<Field.Content>
-					<Field.Label for="always-on-top">Always on top</Field.Label>
-					<Field.Description
-						>Keep the overlay above other windows.</Field.Description
+			<nav class="flex flex-col gap-1" aria-label="Settings categories">
+				{#each sections as section (section.id)}
+					{@const Icon = section.icon}
+					<Button
+						type="button"
+						variant="ghost"
+						class="h-auto w-full justify-start gap-3 rounded-md px-3 py-2.5"
+						onclick={() => (activeSection = section.id)}
 					>
-				</Field.Content>
-				<Switch id="always-on-top" bind:checked={alwaysOnTop} />
-			</Field.Field>
-
-			<Field.Field orientation="horizontal">
-				<Field.Content>
-					<Field.Label for="launch-at-startup">Launch at startup</Field.Label>
-					<Field.Description>Open Playbook when you sign in.</Field.Description>
-				</Field.Content>
-				<Switch id="launch-at-startup" bind:checked={launchAtStartup} />
-			</Field.Field>
-
-			<Field.Field orientation="horizontal">
-				<Field.Content>
-					<Field.Label for="sound-effects">Sound effects</Field.Label>
-					<Field.Description>Play audio cues for chat events.</Field.Description
+						<Icon class="text-muted-foreground size-4 shrink-0" />
+						<span class="flex min-w-0 flex-1 flex-col items-start gap-0.5">
+							<span class="text-sm font-medium">{section.label}</span>
+							<span class="text-muted-foreground text-xs font-normal">
+								{section.description}
+							</span>
+						</span>
+						<ChevronRightIcon class="text-muted-foreground size-4 shrink-0" />
+					</Button>
+				{/each}
+			</nav>
+		{:else if activeSectionMeta}
+			<Dialog.Header>
+				<div class="flex items-center gap-1">
+					<Button
+						type="button"
+						variant="ghost"
+						size="icon-sm"
+						class="rounded-md"
+						aria-label="Back to settings"
+						onclick={() => (activeSection = null)}
 					>
-				</Field.Content>
-				<Switch id="sound-effects" bind:checked={soundEffects} />
-			</Field.Field>
+						<ArrowLeftIcon />
+					</Button>
+					<Dialog.Title>{activeSectionMeta.label}</Dialog.Title>
+				</div>
+				<Dialog.Description class="sr-only">
+					{activeSectionMeta.description}
+				</Dialog.Description>
+			</Dialog.Header>
 
-			<Field.Field>
-				<Field.Label for="opacity">Overlay opacity</Field.Label>
-				<Field.Description>{opacity}%</Field.Description>
-				<Slider
-					id="opacity"
-					type="single"
-					bind:value={opacity}
-					min={20}
-					max={100}
-					step={1}
+			{#if activeSection === "appearance"}
+				<AppearanceSettings
+					bind:soundEffects
+					bind:opacity
+					bind:theme
 				/>
-			</Field.Field>
-
-			<Field.Field>
-				<Field.Label>Theme</Field.Label>
-				<ToggleGroup.Root
-					type="single"
-					variant="outline"
-					size="sm"
-					bind:value={theme}
-				>
-					<ToggleGroup.Item value="system">System</ToggleGroup.Item>
-					<ToggleGroup.Item value="light">Light</ToggleGroup.Item>
-					<ToggleGroup.Item value="dark">Dark</ToggleGroup.Item>
-				</ToggleGroup.Root>
-			</Field.Field>
-		</Field.Group>
+			{:else if activeSection === "system"}
+				<SystemSettings bind:alwaysOnTop bind:launchAtStartup />
+			{:else if activeSection === "keybindings"}
+				<KeybindingsSettings />
+			{/if}
+		{/if}
 	</Dialog.Content>
 </Dialog.Root>
