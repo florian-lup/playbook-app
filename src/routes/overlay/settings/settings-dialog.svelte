@@ -41,7 +41,7 @@
 		},
 	];
 
-	let { soundEffects = $bindable(true) }: { soundEffects?: boolean } = $props();
+	let { soundEffects = $bindable(false) }: { soundEffects?: boolean } = $props();
 
 	let open = $state(false);
 	let activeSection = $state<SettingsSection | null>(null);

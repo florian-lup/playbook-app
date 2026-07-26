@@ -25,6 +25,7 @@ flate2 = "1"
 tokio = { version = "1", features = ["sync", "time"] }
 tauri-plugin-process = "2"
 sysinfo = { version = "0.39.6", default-features = false, features = ["system"] }
+tauri-plugin-store = "2"
 
 [target.'cfg(windows)'.dependencies]
 win32-version-info = "0.3.0"

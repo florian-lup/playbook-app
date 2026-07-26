@@ -3,9 +3,10 @@
 	import { Slider } from "$lib/components/ui/slider/index.js";
 	import { Switch } from "$lib/components/ui/switch/index.js";
 	import * as ToggleGroup from "$lib/components/ui/toggle-group/index.js";
+	import { saveSoundEffects } from "$lib/settings/store";
 
 	let {
-		soundEffects = $bindable(true),
+		soundEffects = $bindable(false),
 		opacity = $bindable(70),
 		theme = $bindable("system"),
 	}: {
@@ -13,6 +14,11 @@
 		opacity?: number;
 		theme?: string;
 	} = $props();
+
+	function handleSoundEffectsChange(checked: boolean) {
+		soundEffects = checked;
+		void saveSoundEffects(checked);
+	}
 </script>
 
 <Field.Group>
@@ -21,7 +27,11 @@
 			<Field.Label for="sound-effects">Sound effects</Field.Label>
 			<Field.Description>Play audio cues for chat events.</Field.Description>
 		</Field.Content>
-		<Switch id="sound-effects" bind:checked={soundEffects} />
+		<Switch
+			id="sound-effects"
+			checked={soundEffects}
+			onCheckedChange={handleSoundEffectsChange}
+		/>
 	</Field.Field>
 
 	<Field.Field>

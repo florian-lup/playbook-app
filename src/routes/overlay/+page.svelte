@@ -5,6 +5,10 @@
 	import SquarePenIcon from "@lucide/svelte/icons/square-pen";
 	import { Button } from "$lib/components/ui/button/index.js";
 	import { ensureValidSession } from "$lib/auth/session";
+	import {
+		DEFAULT_SETTINGS,
+		loadSoundEffects,
+	} from "$lib/settings/store";
 	import ChatInput from "./chat/chat-input.svelte";
 	import ChatMessages, { type ChatMessage } from "./chat/chat-messages.svelte";
 	import SessionMenu from "./session-menu.svelte";
@@ -14,12 +18,16 @@
 	let ready = $state(false);
 	let error = $state<string | null>(null);
 	let messages = $state<ChatMessage[]>([]);
-	let soundEffects = $state(true);
+	let soundEffects = $state(DEFAULT_SETTINGS.soundEffects);
 	let replyGeneration = 0;
 
 	onMount(() => {
 		void (async () => {
-			const session = await ensureValidSession();
+			const [session, loadedSoundEffects] = await Promise.all([
+				ensureValidSession(),
+				loadSoundEffects().catch(() => DEFAULT_SETTINGS.soundEffects),
+			]);
+			soundEffects = loadedSoundEffects;
 			if (session) ready = true;
 		})();
 	});

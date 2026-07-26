@@ -15,6 +15,7 @@
     "allow-show-auth",
     "allow-show-overlay",
     "allow-get-detected-game",
-    "process:default"
+    "process:default",
+    "store:default"
   ]
 }
