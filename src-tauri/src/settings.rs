@@ -4,10 +4,12 @@ use tauri_plugin_store::StoreExt;
 
 const SETTINGS_FILE: &str = "settings.json";
 const ALWAYS_ON_TOP_KEY: &str = "alwaysOnTop";
+const LAUNCH_HIDDEN_KEY: &str = "launchHidden";
 const SHORTCUTS_KEY: &str = "shortcuts";
 const OVERLAY_VISIBILITY_KEY: &str = "overlayVisibility";
 
 const DEFAULT_ALWAYS_ON_TOP: bool = true;
+const DEFAULT_LAUNCH_HIDDEN: bool = false;
 const DEFAULT_OVERLAY_VISIBILITY_SHORTCUT: &str = "Control+Space";
 
 /// Defaults owned by Rust for settings that the native layer also reads.
@@ -16,6 +18,7 @@ const DEFAULT_OVERLAY_VISIBILITY_SHORTCUT: &str = "Control+Space";
 #[serde(rename_all = "camelCase")]
 pub struct NativeSettingsDefaults {
     pub always_on_top: bool,
+    pub launch_hidden: bool,
     pub overlay_visibility_shortcut: String,
 }
 
@@ -23,6 +26,7 @@ pub struct NativeSettingsDefaults {
 pub fn get_native_settings_defaults() -> NativeSettingsDefaults {
     NativeSettingsDefaults {
         always_on_top: DEFAULT_ALWAYS_ON_TOP,
+        launch_hidden: DEFAULT_LAUNCH_HIDDEN,
         overlay_visibility_shortcut: DEFAULT_OVERLAY_VISIBILITY_SHORTCUT.to_string(),
     }
 }
@@ -37,6 +41,19 @@ pub(crate) fn always_on_top(app: &AppHandle) -> bool {
     match store.get(ALWAYS_ON_TOP_KEY) {
         Some(value) => value.as_bool().unwrap_or(DEFAULT_ALWAYS_ON_TOP),
         None => DEFAULT_ALWAYS_ON_TOP,
+    }
+}
+
+/// Whether the overlay should start hidden on cold launch.
+/// Falls back to the Rust-owned default when missing or unreadable.
+pub(crate) fn launch_hidden(app: &AppHandle) -> bool {
+    let Ok(store) = app.store(SETTINGS_FILE) else {
+        return DEFAULT_LAUNCH_HIDDEN;
+    };
+
+    match store.get(LAUNCH_HIDDEN_KEY) {
+        Some(value) => value.as_bool().unwrap_or(DEFAULT_LAUNCH_HIDDEN),
+        None => DEFAULT_LAUNCH_HIDDEN,
     }
 }
 

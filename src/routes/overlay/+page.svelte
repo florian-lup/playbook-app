@@ -10,6 +10,7 @@
 		applyAlwaysOnTop,
 		loadAlwaysOnTop,
 		loadAutoLaunch,
+		loadLaunchHidden,
 		loadSoundEffects,
 	} from "$lib/settings/store";
 	import ChatInput from "./chat/chat-input.svelte";
@@ -23,8 +24,9 @@
 	let messages = $state<ChatMessage[]>([]);
 	let soundEffects = $state(DEFAULT_SETTINGS.soundEffects);
 	let autoLaunch = $state(DEFAULT_SETTINGS.autoLaunch);
-	// Paint placeholder — overwritten by loadAlwaysOnTop (Rust-owned default).
+	// Paint placeholders — overwritten by Rust-owned loaders.
 	let alwaysOnTop = $state(true);
+	let launchHidden = $state(false);
 	let replyGeneration = 0;
 
 	onMount(() => {
@@ -34,15 +36,18 @@
 				loadedSoundEffects,
 				loadedAutoLaunch,
 				loadedAlwaysOnTop,
+				loadedLaunchHidden,
 			] = await Promise.all([
 				ensureValidSession(),
 				loadSoundEffects(),
 				loadAutoLaunch(),
 				loadAlwaysOnTop(),
+				loadLaunchHidden(),
 			]);
 			soundEffects = loadedSoundEffects;
 			autoLaunch = loadedAutoLaunch;
 			alwaysOnTop = loadedAlwaysOnTop;
+			launchHidden = loadedLaunchHidden;
 			// Keep window flag in sync even if the overlay was created earlier
 			// with a stale always-on-top value.
 			try {
@@ -110,6 +115,7 @@
 					bind:soundEffects
 					bind:autoLaunch
 					bind:alwaysOnTop
+					bind:launchHidden
 				/>
 				<SessionMenu onerror={(message) => (error = message)} />
 				<div

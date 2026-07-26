@@ -54,9 +54,11 @@ pub(crate) fn create_window(app: &AppHandle, label: &str) -> Result<(), String> 
 
     if label == OVERLAY_LABEL {
         // Never steal game focus on create (startup, shortcut, post-auth).
+        // `launchHidden` only affects cold start; switch_to shows after create.
         builder = builder
             .always_on_top(settings::always_on_top(app))
-            .focused(false);
+            .focused(false)
+            .visible(!settings::launch_hidden(app));
     }
 
     builder.build().map_err(|e| e.to_string())?;
@@ -71,6 +73,10 @@ async fn switch_to(app: AppHandle, open_label: &str, close_label: &str) -> Resul
         show_window(&window, should_focus(open_label))?;
     } else {
         create_window(&app, open_label)?;
+        // Explicit show so launch-hidden does not apply to post-auth / intentional opens.
+        if let Some(window) = app.get_webview_window(open_label) {
+            show_window(&window, should_focus(open_label))?;
+        }
     }
 
     let to_close = app.get_webview_window(close_label);

@@ -6,18 +6,22 @@
 		DEFAULT_SETTINGS,
 		setAlwaysOnTop,
 		setAutoLaunch,
+		setLaunchHidden,
 	} from "$lib/settings/store";
 
 	let {
 		// Parent always binds loaded values; these are unbound fallbacks only.
 		alwaysOnTop = $bindable(true),
+		launchHidden = $bindable(false),
 		autoLaunch = $bindable(DEFAULT_SETTINGS.autoLaunch),
 	}: {
 		alwaysOnTop?: boolean;
+		launchHidden?: boolean;
 		autoLaunch?: boolean;
 	} = $props();
 
 	let alwaysOnTopPending = $state(false);
+	let launchHiddenPending = $state(false);
 	let autoLaunchPending = $state(false);
 
 	function handleAlwaysOnTopChange(checked: boolean) {
@@ -32,6 +36,21 @@
 				alwaysOnTopPending = pending;
 			},
 			save: setAlwaysOnTop,
+		});
+	}
+
+	function handleLaunchHiddenChange(checked: boolean) {
+		return applyOptimisticToggle({
+			checked,
+			get: () => launchHidden,
+			set: (value) => {
+				launchHidden = value;
+			},
+			isPending: () => launchHiddenPending,
+			setPending: (pending) => {
+				launchHiddenPending = pending;
+			},
+			save: setLaunchHidden,
 		});
 	}
 
@@ -55,12 +74,25 @@
 	<Field.Field orientation="horizontal">
 		<Field.Content>
 			<Field.Label for="always-on-top">Always on top</Field.Label>
-			<Field.Description>Keep the overlay above other windows</Field.Description>
+			<Field.Description>Keep the overlay above other windows</Field.Description
+			>
 		</Field.Content>
 		<Switch
 			id="always-on-top"
 			checked={alwaysOnTop}
 			onCheckedChange={handleAlwaysOnTopChange}
+		/>
+	</Field.Field>
+
+	<Field.Field orientation="horizontal">
+		<Field.Content>
+			<Field.Label for="launch-hidden">Launch hidden</Field.Label>
+			<Field.Description>Keep the overlay hidden on startup</Field.Description>
+		</Field.Content>
+		<Switch
+			id="launch-hidden"
+			checked={launchHidden}
+			onCheckedChange={handleLaunchHiddenChange}
 		/>
 	</Field.Field>
 

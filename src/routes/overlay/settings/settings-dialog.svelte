@@ -45,12 +45,14 @@
 	let {
 		soundEffects = $bindable(false),
 		autoLaunch = $bindable(DEFAULT_SETTINGS.autoLaunch),
-		// Parent always binds the loaded value; true is only an unbound fallback.
+		// Parent always binds loaded values; these are unbound fallbacks only.
 		alwaysOnTop = $bindable(true),
+		launchHidden = $bindable(false),
 	}: {
 		soundEffects?: boolean;
 		autoLaunch?: boolean;
 		alwaysOnTop?: boolean;
+		launchHidden?: boolean;
 	} = $props();
 
 	let open = $state(false);
@@ -135,7 +137,7 @@
 					bind:theme
 				/>
 			{:else if activeSection === "system"}
-				<SystemSettings bind:alwaysOnTop bind:autoLaunch />
+				<SystemSettings bind:alwaysOnTop bind:launchHidden bind:autoLaunch />
 			{:else if activeSection === "shortcuts"}
 				<ShortcutsSettings />
 			{/if}

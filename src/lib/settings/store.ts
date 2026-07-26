@@ -9,11 +9,13 @@ import { load, type Store } from "@tauri-apps/plugin-store";
  */
 const NATIVE_FALLBACK = {
 	alwaysOnTop: true,
+	launchHidden: false,
 	overlayVisibilityShortcut: "Control+Space",
 } as const;
 
 type NativeSettingsDefaults = {
 	alwaysOnTop: boolean;
+	launchHidden: boolean;
 	overlayVisibilityShortcut: string;
 };
 
@@ -135,6 +137,27 @@ export async function setAlwaysOnTop(value: boolean): Promise<void> {
 	await applyAlwaysOnTop(value);
 	const store = await getStore();
 	await store.set("alwaysOnTop", value);
+}
+
+/** Stored value, else Rust default. Never throws. */
+export async function loadLaunchHidden(): Promise<boolean> {
+	try {
+		const store = await getStore();
+		const value = await store.get<boolean>("launchHidden");
+		if (typeof value === "boolean") {
+			return value;
+		}
+	} catch {
+		// Prefer Rust default when the store is unavailable.
+	}
+
+	return (await getNativeSettingsDefaults()).launchHidden;
+}
+
+/** Persist only — takes effect on the next cold launch of the overlay. */
+export async function setLaunchHidden(value: boolean): Promise<void> {
+	const store = await getStore();
+	await store.set("launchHidden", value);
 }
 
 type StoredShortcuts = {
