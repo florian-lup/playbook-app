@@ -40,6 +40,7 @@
         "decorations": false,
         "alwaysOnTop": true,
         "skipTaskbar": true,
+        "focus": false,
         "create": false,
         "visible": true
       }

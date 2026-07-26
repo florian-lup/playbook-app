@@ -63,7 +63,8 @@
 	);
 
 	function handleOpenChange(isOpen: boolean) {
-		if (!isOpen) activeSection = null;
+		// Reset on open so the close animation keeps the current section visible.
+		if (isOpen) activeSection = null;
 	}
 </script>
 

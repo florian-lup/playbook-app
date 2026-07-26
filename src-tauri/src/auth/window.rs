@@ -25,22 +25,23 @@ fn window_config(
         .ok_or_else(|| format!("window config not found for label '{label}'"))
 }
 
-/// Show and focus a window, propagating errors.
-pub(crate) fn show_and_focus(window: &WebviewWindow) -> Result<(), String> {
+/// Show a window. Overlay never steals focus (gaming); auth does.
+fn show_window(window: &WebviewWindow, focus: bool) -> Result<(), String> {
     window.show().map_err(|e| e.to_string())?;
-    window.set_focus().map_err(|e| e.to_string())?;
+    if focus {
+        window.set_focus().map_err(|e| e.to_string())?;
+    }
     Ok(())
 }
 
-/// Best-effort show + focus (ignores errors).
-pub(crate) fn try_show_and_focus(window: &WebviewWindow) {
-    let _ = show_and_focus(window);
+fn should_focus(label: &str) -> bool {
+    label != OVERLAY_LABEL
 }
 
-/// Best-effort unminimize + show + focus (tray / single-instance restore).
+/// Best-effort unminimize + show (tray / single-instance). Overlay stays unfocused.
 pub(crate) fn try_reveal_window(window: &WebviewWindow) {
     let _ = window.unminimize();
-    try_show_and_focus(window);
+    let _ = show_window(window, should_focus(window.label()));
 }
 
 pub(crate) fn create_window(app: &AppHandle, label: &str) -> Result<(), String> {
@@ -52,7 +53,10 @@ pub(crate) fn create_window(app: &AppHandle, label: &str) -> Result<(), String> 
     let mut builder = WebviewWindowBuilder::from_config(app, &config).map_err(|e| e.to_string())?;
 
     if label == OVERLAY_LABEL {
-        builder = builder.always_on_top(settings::always_on_top(app));
+        // Never steal game focus on create (startup, shortcut, post-auth).
+        builder = builder
+            .always_on_top(settings::always_on_top(app))
+            .focused(false);
     }
 
     builder.build().map_err(|e| e.to_string())?;
@@ -64,7 +68,7 @@ async fn switch_to(app: AppHandle, open_label: &str, close_label: &str) -> Resul
 
     // Create/show the target first so the UI can switch before the caller goes away.
     if let Some(window) = app.get_webview_window(open_label) {
-        show_and_focus(&window)?;
+        show_window(&window, should_focus(open_label))?;
     } else {
         create_window(&app, open_label)?;
     }

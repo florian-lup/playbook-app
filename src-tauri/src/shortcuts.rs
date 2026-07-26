@@ -3,14 +3,15 @@ use std::sync::Mutex;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutEvent, ShortcutState};
 
-use crate::auth::{create_window, has_stored_session, try_show_and_focus};
+use crate::auth::{create_window, has_stored_session};
 use crate::settings;
 
 const OVERLAY_LABEL: &str = "overlay";
 
 static REGISTERED_SHORTCUT: Mutex<Option<String>> = Mutex::new(None);
 
-/// Hide or show the overlay window. Auth is never affected.
+/// Hide or show the overlay window without stealing game focus.
+/// Auth is never affected. Click the overlay to interact.
 fn toggle_overlay_visibility(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(OVERLAY_LABEL) {
         match window.is_visible() {
@@ -18,7 +19,7 @@ fn toggle_overlay_visibility(app: &AppHandle) {
                 let _ = window.hide();
             }
             Ok(false) => {
-                try_show_and_focus(&window);
+                let _ = window.show();
             }
             Err(_) => {}
         }
@@ -31,7 +32,7 @@ fn toggle_overlay_visibility(app: &AppHandle) {
 
     if create_window(app, OVERLAY_LABEL).is_ok() {
         if let Some(window) = app.get_webview_window(OVERLAY_LABEL) {
-            try_show_and_focus(&window);
+            let _ = window.show();
         }
     }
 }
