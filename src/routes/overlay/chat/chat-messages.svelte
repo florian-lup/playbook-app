@@ -19,7 +19,7 @@
 		{#each messages as message (message.id)}
 			<li
 				class={[
-					"max-w-[90%] rounded-2xl px-3 py-2 whitespace-pre-wrap",
+					"max-w-[90%] rounded-2xl px-3 py-2 break-words whitespace-pre-wrap",
 					message.role === "user"
 						? "self-end bg-primary text-primary-foreground"
 						: "self-start bg-muted text-foreground",

@@ -57,7 +57,7 @@
 
 {#if ready}
 	<main
-		class="m-0 flex h-svh flex-col overflow-hidden rounded-lg bg-background/70 text-sm text-foreground"
+		class="m-0 flex h-full flex-col overflow-hidden overscroll-none rounded-lg bg-background/70 text-sm text-foreground"
 	>
 		<header class="flex shrink-0 items-center justify-between gap-2 px-3 py-2">
 			<div class="flex min-w-0 items-center gap-2">
@@ -89,7 +89,7 @@
 		</header>
 
 		<section
-			class="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain chat-scrollbar px-3"
+			class="flex min-h-0 flex-1 flex-col overflow-y-auto chat-scrollbar px-3 pb-2"
 			aria-label="Chat messages"
 		>
 			{#if error}
@@ -98,7 +98,7 @@
 			<ChatMessages {messages} />
 		</section>
 
-		<div class="shrink-0 px-3">
+		<div class="shrink-0 px-3 pt-1">
 			<ChatInput hasMessages={messages.length > 0} onsend={handleSend} />
 		</div>
 		<footer class="flex items-center justify-end pb-1.5 px-1.5">
