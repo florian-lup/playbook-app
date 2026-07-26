@@ -9,6 +9,7 @@ use auth::{
     show_overlay,
 };
 use game::get_detected_game;
+use settings::get_native_settings_defaults;
 use shortcuts::set_overlay_visibility_shortcut;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -36,6 +37,7 @@ pub fn run() {
             show_auth,
             show_overlay,
             get_detected_game,
+            get_native_settings_defaults,
             set_overlay_visibility_shortcut,
         ])
         .setup(|app| {

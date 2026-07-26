@@ -1,3 +1,4 @@
+use serde::Serialize;
 use tauri::AppHandle;
 use tauri_plugin_store::StoreExt;
 
@@ -5,12 +6,30 @@ const SETTINGS_FILE: &str = "settings.json";
 const ALWAYS_ON_TOP_KEY: &str = "alwaysOnTop";
 const SHORTCUTS_KEY: &str = "shortcuts";
 const OVERLAY_VISIBILITY_KEY: &str = "overlayVisibility";
+
 const DEFAULT_ALWAYS_ON_TOP: bool = true;
-pub const DEFAULT_OVERLAY_VISIBILITY_SHORTCUT: &str = "Control+Space";
+const DEFAULT_OVERLAY_VISIBILITY_SHORTCUT: &str = "Control+Space";
+
+/// Defaults owned by Rust for settings that the native layer also reads.
+/// If these change, update `NATIVE_FALLBACK` in `src/lib/settings/store.ts`.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NativeSettingsDefaults {
+    pub always_on_top: bool,
+    pub overlay_visibility_shortcut: String,
+}
+
+#[tauri::command]
+pub fn get_native_settings_defaults() -> NativeSettingsDefaults {
+    NativeSettingsDefaults {
+        always_on_top: DEFAULT_ALWAYS_ON_TOP,
+        overlay_visibility_shortcut: DEFAULT_OVERLAY_VISIBILITY_SHORTCUT.to_string(),
+    }
+}
 
 /// Read the overlay always-on-top preference from the shared settings store.
-/// Falls back to `true` when missing or unreadable (matches frontend default).
-pub fn always_on_top(app: &AppHandle) -> bool {
+/// Falls back to the Rust-owned default when missing or unreadable.
+pub(crate) fn always_on_top(app: &AppHandle) -> bool {
     let Ok(store) = app.store(SETTINGS_FILE) else {
         return DEFAULT_ALWAYS_ON_TOP;
     };
@@ -22,7 +41,7 @@ pub fn always_on_top(app: &AppHandle) -> bool {
 }
 
 /// Read `shortcuts.overlayVisibility` from the shared settings store.
-pub fn overlay_visibility_shortcut(app: &AppHandle) -> String {
+pub(crate) fn overlay_visibility_shortcut(app: &AppHandle) -> String {
     let Ok(store) = app.store(SETTINGS_FILE) else {
         return DEFAULT_OVERLAY_VISIBILITY_SHORTCUT.to_string();
     };
@@ -41,7 +60,10 @@ pub fn overlay_visibility_shortcut(app: &AppHandle) -> String {
     DEFAULT_OVERLAY_VISIBILITY_SHORTCUT.to_string()
 }
 
-pub fn save_overlay_visibility_shortcut(app: &AppHandle, shortcut: &str) -> Result<(), String> {
+pub(crate) fn save_overlay_visibility_shortcut(
+    app: &AppHandle,
+    shortcut: &str,
+) -> Result<(), String> {
     let store = app.store(SETTINGS_FILE).map_err(|e| e.to_string())?;
 
     let mut shortcuts = store

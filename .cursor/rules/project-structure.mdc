@@ -53,7 +53,7 @@ This is a Tauri 2 app: a SvelteKit frontend at the repo root and a Rust backend 
         └── auth/         # Session keychain + window commands
             ├── mod.rs
             ├── keychain.rs
-            └── windows.rs
+            └── window.rs
 ```
 
 ## How the parts fit together

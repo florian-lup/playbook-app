@@ -45,7 +45,8 @@
 	let {
 		soundEffects = $bindable(false),
 		autoLaunch = $bindable(DEFAULT_SETTINGS.autoLaunch),
-		alwaysOnTop = $bindable(DEFAULT_SETTINGS.alwaysOnTop),
+		// Parent always binds the loaded value; true is only an unbound fallback.
+		alwaysOnTop = $bindable(true),
 	}: {
 		soundEffects?: boolean;
 		autoLaunch?: boolean;

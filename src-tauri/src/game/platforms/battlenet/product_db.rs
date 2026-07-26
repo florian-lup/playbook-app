@@ -8,17 +8,17 @@ use std::path::{Path, PathBuf};
 const NOT_GAMES: &[&str] = &["bna", "agent"];
 
 #[derive(Debug, Clone)]
-pub struct InstalledProduct {
-    pub uid: String,
-    pub product_code: String,
-    pub install_path: PathBuf,
-    pub version: Option<String>,
-    pub installed: bool,
-    pub playable: bool,
+pub(crate) struct InstalledProduct {
+    pub(crate) uid: String,
+    pub(crate) product_code: String,
+    pub(crate) install_path: PathBuf,
+    pub(crate) version: Option<String>,
+    pub(crate) installed: bool,
+    pub(crate) playable: bool,
 }
 
 /// Read and parse `%ProgramData%\Battle.net\Agent\product.db`.
-pub fn load_installed_products() -> Vec<InstalledProduct> {
+pub(crate) fn load_installed_products() -> Vec<InstalledProduct> {
     let path = agent_product_db_path();
     let Ok(data) = std::fs::read(&path) else {
         return Vec::new();
@@ -202,7 +202,7 @@ fn parse_base_product_state(data: &[u8]) -> (Option<String>, bool, bool) {
 }
 
 /// True if `process_path` lives under the product install directory.
-pub fn path_under_install(process_path: &Path, install_path: &Path) -> bool {
+pub(crate) fn path_under_install(process_path: &Path, install_path: &Path) -> bool {
     let proc = normalize_path(process_path);
     let install = normalize_path(install_path);
     if install.is_empty() || proc.is_empty() {

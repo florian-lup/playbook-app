@@ -2,7 +2,7 @@ use std::path::Path;
 
 /// Read Windows PE FileVersion when available.
 #[cfg(windows)]
-pub fn file_version(path: &Path) -> Option<String> {
+pub(crate) fn file_version(path: &Path) -> Option<String> {
     win32_version_info::VersionInfo::from_file(path)
         .ok()
         .map(|info| info.file_version)
@@ -10,12 +10,12 @@ pub fn file_version(path: &Path) -> Option<String> {
 }
 
 #[cfg(not(windows))]
-pub fn file_version(_path: &Path) -> Option<String> {
+pub(crate) fn file_version(_path: &Path) -> Option<String> {
     None
 }
 
 /// Shorten `1.15.9.68808` → `1.15.9` (keep first three numeric components).
-pub fn shorten_patch(version: &str) -> String {
+pub(crate) fn shorten_patch(version: &str) -> String {
     let cleaned = version
         .trim()
         .trim_start_matches("Version ")

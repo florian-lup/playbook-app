@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-get-native-settings-defaults"
+description = "Allows reading Rust-owned defaults for always-on-top and overlay visibility shortcut"
+commands.allow = ["get_native_settings_defaults"]

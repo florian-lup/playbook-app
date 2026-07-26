@@ -4,9 +4,11 @@ use tauri::{
     AppHandle, Manager,
 };
 
+use crate::auth::try_reveal_window;
+
 const WINDOW_LABELS: [&str; 2] = ["overlay", "auth"];
 
-pub fn setup(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+pub(crate) fn setup(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let quit = MenuItem::with_id(app, "quit", "Quit Playbook", true, None::<&str>)?;
     let menu = MenuBuilder::new(app).item(&quit).build()?;
 
@@ -43,9 +45,7 @@ pub fn setup(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 pub(crate) fn show_window(app: &AppHandle) {
     for label in WINDOW_LABELS {
         if let Some(window) = app.get_webview_window(label) {
-            let _ = window.unminimize();
-            let _ = window.show();
-            let _ = window.set_focus();
+            try_reveal_window(&window);
             return;
         }
     }

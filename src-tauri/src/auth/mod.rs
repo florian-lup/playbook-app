@@ -1,10 +1,11 @@
 mod keychain;
-mod windows;
+mod window;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-pub use windows::{create_window, show_auth, show_overlay};
+pub(crate) use window::{create_window, try_reveal_window, try_show_and_focus};
+pub use window::{show_auth, show_overlay};
 
 /// Supabase Auth [`Session`](https://github.com/supabase/supabase-js/blob/master/packages/core/auth-js/src/lib/types.ts)
 /// — snake_case so the JS client can pass the session object through unchanged.
@@ -55,7 +56,7 @@ pub fn get_session() -> Result<Option<StoredSession>, String> {
     keychain::get_session()
 }
 
-pub fn has_stored_session() -> bool {
+pub(crate) fn has_stored_session() -> bool {
     keychain::get_session()
         .ok()
         .flatten()

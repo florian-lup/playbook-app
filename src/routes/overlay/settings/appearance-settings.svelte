@@ -3,6 +3,7 @@
 	import { Slider } from "$lib/components/ui/slider/index.js";
 	import { Switch } from "$lib/components/ui/switch/index.js";
 	import * as ToggleGroup from "$lib/components/ui/toggle-group/index.js";
+	import { applyOptimisticToggle } from "$lib/settings/optimistic-toggle";
 	import { saveSoundEffects } from "$lib/settings/store";
 
 	let {
@@ -15,9 +16,21 @@
 		theme?: string;
 	} = $props();
 
+	let soundEffectsPending = $state(false);
+
 	function handleSoundEffectsChange(checked: boolean) {
-		soundEffects = checked;
-		void saveSoundEffects(checked);
+		return applyOptimisticToggle({
+			checked,
+			get: () => soundEffects,
+			set: (value) => {
+				soundEffects = value;
+			},
+			isPending: () => soundEffectsPending,
+			setPending: (pending) => {
+				soundEffectsPending = pending;
+			},
+			save: saveSoundEffects,
+		});
 	}
 </script>
 

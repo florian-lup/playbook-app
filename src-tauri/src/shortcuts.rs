@@ -1,9 +1,9 @@
 use std::sync::Mutex;
 
 use tauri::{AppHandle, Manager};
-use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutEvent, ShortcutState};
 
-use crate::auth::{create_window, has_stored_session};
+use crate::auth::{create_window, has_stored_session, try_show_and_focus};
 use crate::settings;
 
 const OVERLAY_LABEL: &str = "overlay";
@@ -11,15 +11,14 @@ const OVERLAY_LABEL: &str = "overlay";
 static REGISTERED_SHORTCUT: Mutex<Option<String>> = Mutex::new(None);
 
 /// Hide or show the overlay window. Auth is never affected.
-pub fn toggle_overlay_visibility(app: &AppHandle) {
+fn toggle_overlay_visibility(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(OVERLAY_LABEL) {
         match window.is_visible() {
             Ok(true) => {
                 let _ = window.hide();
             }
             Ok(false) => {
-                let _ = window.show();
-                let _ = window.set_focus();
+                try_show_and_focus(&window);
             }
             Err(_) => {}
         }
@@ -32,14 +31,19 @@ pub fn toggle_overlay_visibility(app: &AppHandle) {
 
     if create_window(app, OVERLAY_LABEL).is_ok() {
         if let Some(window) = app.get_webview_window(OVERLAY_LABEL) {
-            let _ = window.show();
-            let _ = window.set_focus();
+            try_show_and_focus(&window);
         }
     }
 }
 
+fn on_overlay_visibility_shortcut(app: &AppHandle, _shortcut: &Shortcut, event: ShortcutEvent) {
+    if event.state() == ShortcutState::Pressed {
+        toggle_overlay_visibility(app);
+    }
+}
+
 /// Always register the show/hide shortcut from the settings store.
-pub fn register_overlay_visibility_shortcut(app: &AppHandle) -> Result<(), String> {
+pub(crate) fn register_overlay_visibility_shortcut(app: &AppHandle) -> Result<(), String> {
     let shortcut = settings::overlay_visibility_shortcut(app);
     apply_shortcut(app, &shortcut)
 }
@@ -56,21 +60,13 @@ fn apply_shortcut(app: &AppHandle, shortcut: &str) -> Result<(), String> {
 
     let shortcut_owned = shortcut.to_string();
     app.global_shortcut()
-        .on_shortcut(shortcut, move |app, _shortcut, event| {
-            if event.state() == ShortcutState::Pressed {
-                toggle_overlay_visibility(app);
-            }
-        })
+        .on_shortcut(shortcut, on_overlay_visibility_shortcut)
         .map_err(|e| {
             // Best-effort restore of the previous binding if the new one fails.
             if let Some(ref old) = previous {
                 let _ = app
                     .global_shortcut()
-                    .on_shortcut(old.as_str(), move |app, _, event| {
-                        if event.state() == ShortcutState::Pressed {
-                            toggle_overlay_visibility(app);
-                        }
-                    });
+                    .on_shortcut(old.as_str(), on_overlay_visibility_shortcut);
                 if let Ok(mut guard) = REGISTERED_SHORTCUT.lock() {
                     *guard = Some(old.clone());
                 }

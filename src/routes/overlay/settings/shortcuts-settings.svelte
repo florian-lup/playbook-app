@@ -3,28 +3,20 @@
 	import { Button } from "$lib/components/ui/button/index.js";
 	import * as Field from "$lib/components/ui/field/index.js";
 	import {
-		DEFAULT_SETTINGS,
 		keyboardEventToAccelerator,
 		loadOverlayVisibilityShortcut,
 		setOverlayVisibilityShortcut,
 	} from "$lib/settings/store";
 
-	let overlayVisibilityShortcut = $state(
-		DEFAULT_SETTINGS.shortcuts.overlayVisibility,
-	);
+	let overlayVisibilityShortcut = $state("");
 	let recording = $state(false);
 	let pending = $state(false);
 	let error = $state<string | null>(null);
 
 	onMount(() => {
-		void loadOverlayVisibilityShortcut()
-			.then((value) => {
-				overlayVisibilityShortcut = value;
-			})
-			.catch(() => {
-				overlayVisibilityShortcut =
-					DEFAULT_SETTINGS.shortcuts.overlayVisibility;
-			});
+		void loadOverlayVisibilityShortcut().then((value) => {
+			overlayVisibilityShortcut = value;
+		});
 	});
 
 	function startRecording() {

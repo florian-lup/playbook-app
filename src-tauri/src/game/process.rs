@@ -4,13 +4,13 @@ use sysinfo::{ProcessesToUpdate, System, UpdateKind};
 
 /// Snapshot of a running process used by platform matchers.
 #[derive(Debug, Clone)]
-pub struct RunningProcess {
-    pub name: String,
-    pub path: PathBuf,
+pub(crate) struct RunningProcess {
+    pub(crate) name: String,
+    pub(crate) path: PathBuf,
 }
 
 /// Enumerate processes with executable paths (single pass).
-pub fn list_processes() -> Vec<RunningProcess> {
+pub(crate) fn list_processes() -> Vec<RunningProcess> {
     let mut system = System::new();
     let refresh = sysinfo::ProcessRefreshKind::nothing().with_exe(UpdateKind::OnlyIfNotSet);
 
@@ -30,7 +30,7 @@ pub fn list_processes() -> Vec<RunningProcess> {
 }
 
 /// Launchers and crash helpers that are not the game itself.
-pub fn is_helper_process(proc: &RunningProcess) -> bool {
+pub(crate) fn is_helper_process(proc: &RunningProcess) -> bool {
     let name = proc.name.to_ascii_lowercase();
     let name = name.trim_end_matches(".exe");
 

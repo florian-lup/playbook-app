@@ -28,7 +28,7 @@ fn agent_dir() -> PathBuf {
 }
 
 /// Match running processes to installed Battle.net products (Agent files loaded once).
-pub fn detect(processes: &[&RunningProcess]) -> Option<DetectedGame> {
+pub(crate) fn detect(processes: &[&RunningProcess]) -> Option<DetectedGame> {
     let products = load_installed_products();
     if products.is_empty() {
         return None;

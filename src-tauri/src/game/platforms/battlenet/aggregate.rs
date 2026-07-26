@@ -18,7 +18,7 @@ struct AggregateGame {
 }
 
 /// Load `product_id → name` from `%ProgramData%\Battle.net\Agent\aggregate.json`.
-pub fn load_display_names() -> HashMap<String, String> {
+pub(crate) fn load_display_names() -> HashMap<String, String> {
     let path = aggregate_path();
     let Ok(data) = std::fs::read_to_string(&path) else {
         return HashMap::new();
@@ -39,7 +39,7 @@ fn aggregate_path() -> PathBuf {
 }
 
 /// Resolve a display name from aggregate entries using product code and/or uid.
-pub fn resolve_name(
+pub(crate) fn resolve_name(
     names: &HashMap<String, String>,
     product_code: &str,
     uid: &str,

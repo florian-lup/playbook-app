@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use tauri::{AppHandle, Manager, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, WebviewWindow, WebviewWindowBuilder};
 use tokio::sync::Mutex;
 
 use crate::settings;
@@ -25,7 +25,25 @@ fn window_config(
         .ok_or_else(|| format!("window config not found for label '{label}'"))
 }
 
-pub fn create_window(app: &AppHandle, label: &str) -> Result<(), String> {
+/// Show and focus a window, propagating errors.
+pub(crate) fn show_and_focus(window: &WebviewWindow) -> Result<(), String> {
+    window.show().map_err(|e| e.to_string())?;
+    window.set_focus().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// Best-effort show + focus (ignores errors).
+pub(crate) fn try_show_and_focus(window: &WebviewWindow) {
+    let _ = show_and_focus(window);
+}
+
+/// Best-effort unminimize + show + focus (tray / single-instance restore).
+pub(crate) fn try_reveal_window(window: &WebviewWindow) {
+    let _ = window.unminimize();
+    try_show_and_focus(window);
+}
+
+pub(crate) fn create_window(app: &AppHandle, label: &str) -> Result<(), String> {
     if app.get_webview_window(label).is_some() {
         return Ok(());
     }
@@ -46,8 +64,7 @@ async fn switch_to(app: AppHandle, open_label: &str, close_label: &str) -> Resul
 
     // Create/show the target first so the UI can switch before the caller goes away.
     if let Some(window) = app.get_webview_window(open_label) {
-        window.show().map_err(|e| e.to_string())?;
-        window.set_focus().map_err(|e| e.to_string())?;
+        show_and_focus(&window)?;
     } else {
         create_window(&app, open_label)?;
     }

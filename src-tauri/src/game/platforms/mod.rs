@@ -4,7 +4,7 @@ use super::process::{is_helper_process, RunningProcess};
 use super::DetectedGame;
 
 /// Run platform matchers and return the first matching game.
-pub fn detect_from_processes(processes: &[RunningProcess]) -> Option<DetectedGame> {
+pub(crate) fn detect_from_processes(processes: &[RunningProcess]) -> Option<DetectedGame> {
     let candidates: Vec<&RunningProcess> =
         processes.iter().filter(|p| !is_helper_process(p)).collect();
 

@@ -25,7 +25,7 @@ type SpeechRecognitionLike = {
 
 type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
 
-export type DictationHandlers = {
+type DictationHandlers = {
 	onTranscript: (transcript: string) => void;
 	onEnd?: () => void;
 	onError?: (error: string) => void;

@@ -1,5 +1,5 @@
 import type { Session } from "@supabase/supabase-js";
-import { showAuthWindow, showOverlayWindow } from "$lib/auth/windows";
+import { showAuthWindow, showOverlayWindow } from "$lib/auth/window";
 import { supabase } from "$lib/supabase";
 
 /** How long an email OTP code remains valid for after being sent. */

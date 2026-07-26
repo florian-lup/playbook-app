@@ -3,39 +3,68 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import { load, type Store } from "@tauri-apps/plugin-store";
 
-export type ShortcutSettings = {
-	overlayVisibility: string;
+/**
+ * Last resort if `get_native_settings_defaults` is unreachable.
+ * Keep in sync with `DEFAULT_*` in `src-tauri/src/settings.rs`.
+ */
+const NATIVE_FALLBACK = {
+	alwaysOnTop: true,
+	overlayVisibilityShortcut: "Control+Space",
+} as const;
+
+type NativeSettingsDefaults = {
+	alwaysOnTop: boolean;
+	overlayVisibilityShortcut: string;
 };
 
-export type AppSettings = {
+/**
+ * Frontend-owned defaults (`soundEffects`, `autoLaunch`).
+ * Always-on-top and overlay shortcut defaults live in Rust — use the loaders.
+ */
+export const DEFAULT_SETTINGS: {
 	soundEffects: boolean;
 	autoLaunch: boolean;
-	alwaysOnTop: boolean;
-	shortcuts: ShortcutSettings;
-};
-
-export const DEFAULT_SETTINGS: AppSettings = {
+} = {
 	soundEffects: false,
 	autoLaunch: true,
-	alwaysOnTop: true,
-	shortcuts: {
-		overlayVisibility: "Control+Space",
-	},
 };
 
 let storePromise: Promise<Store> | null = null;
+let nativeDefaultsPromise: Promise<NativeSettingsDefaults> | null = null;
 
 function getStore(): Promise<Store> {
 	if (!storePromise) {
-		storePromise = load("settings.json", { autoSave: true });
+		storePromise = load("settings.json", { autoSave: true }).catch(
+			(error: unknown) => {
+				storePromise = null;
+				throw error;
+			},
+		);
 	}
 	return storePromise;
 }
 
+/** Cached Rust-owned defaults. Falls back to `NATIVE_FALLBACK` if invoke fails. */
+async function getNativeSettingsDefaults(): Promise<NativeSettingsDefaults> {
+	if (!nativeDefaultsPromise) {
+		nativeDefaultsPromise = invoke<NativeSettingsDefaults>(
+			"get_native_settings_defaults",
+		).catch(() => {
+			nativeDefaultsPromise = null;
+			return { ...NATIVE_FALLBACK };
+		});
+	}
+	return nativeDefaultsPromise;
+}
+
 export async function loadSoundEffects(): Promise<boolean> {
-	const store = await getStore();
-	const value = await store.get<boolean>("soundEffects");
-	return typeof value === "boolean" ? value : DEFAULT_SETTINGS.soundEffects;
+	try {
+		const store = await getStore();
+		const value = await store.get<boolean>("soundEffects");
+		return typeof value === "boolean" ? value : DEFAULT_SETTINGS.soundEffects;
+	} catch {
+		return DEFAULT_SETTINGS.soundEffects;
+	}
 }
 
 export async function saveSoundEffects(value: boolean): Promise<void> {
@@ -48,22 +77,26 @@ export async function saveSoundEffects(value: boolean): Promise<void> {
  * On first run (no stored preference), apply the default by enabling autostart.
  */
 export async function loadAutoLaunch(): Promise<boolean> {
-	const store = await getStore();
-	const stored = await store.get<boolean>("autoLaunch");
-
-	if (typeof stored !== "boolean") {
-		try {
-			await setAutoLaunch(DEFAULT_SETTINGS.autoLaunch);
-			return DEFAULT_SETTINGS.autoLaunch;
-		} catch {
-			return false;
-		}
-	}
-
 	try {
-		return await isEnabled();
+		const store = await getStore();
+		const stored = await store.get<boolean>("autoLaunch");
+
+		if (typeof stored !== "boolean") {
+			try {
+				await setAutoLaunch(DEFAULT_SETTINGS.autoLaunch);
+				return DEFAULT_SETTINGS.autoLaunch;
+			} catch {
+				return false;
+			}
+		}
+
+		try {
+			return await isEnabled();
+		} catch {
+			return stored;
+		}
 	} catch {
-		return stored;
+		return DEFAULT_SETTINGS.autoLaunch;
 	}
 }
 
@@ -78,14 +111,28 @@ export async function setAutoLaunch(value: boolean): Promise<void> {
 	await store.set("autoLaunch", value);
 }
 
+/** Stored value, else Rust default. Never throws. */
 export async function loadAlwaysOnTop(): Promise<boolean> {
-	const store = await getStore();
-	const value = await store.get<boolean>("alwaysOnTop");
-	return typeof value === "boolean" ? value : DEFAULT_SETTINGS.alwaysOnTop;
+	try {
+		const store = await getStore();
+		const value = await store.get<boolean>("alwaysOnTop");
+		if (typeof value === "boolean") {
+			return value;
+		}
+	} catch {
+		// Prefer Rust default when the store is unavailable.
+	}
+
+	return (await getNativeSettingsDefaults()).alwaysOnTop;
+}
+
+/** Apply always-on-top to the current window without rewriting the store. */
+export async function applyAlwaysOnTop(value: boolean): Promise<void> {
+	await getCurrentWindow().setAlwaysOnTop(value);
 }
 
 export async function setAlwaysOnTop(value: boolean): Promise<void> {
-	await getCurrentWindow().setAlwaysOnTop(value);
+	await applyAlwaysOnTop(value);
 	const store = await getStore();
 	await store.set("alwaysOnTop", value);
 }
@@ -94,15 +141,20 @@ type StoredShortcuts = {
 	overlayVisibility?: unknown;
 };
 
+/** Stored value, else Rust default. Never throws. */
 export async function loadOverlayVisibilityShortcut(): Promise<string> {
-	const store = await getStore();
-	const shortcuts = await store.get<StoredShortcuts>("shortcuts");
-	const nested = shortcuts?.overlayVisibility;
-	if (typeof nested === "string" && nested.length > 0) {
-		return nested;
+	try {
+		const store = await getStore();
+		const shortcuts = await store.get<StoredShortcuts>("shortcuts");
+		const nested = shortcuts?.overlayVisibility;
+		if (typeof nested === "string" && nested.length > 0) {
+			return nested;
+		}
+	} catch {
+		// Prefer Rust default when the store is unavailable.
 	}
 
-	return DEFAULT_SETTINGS.shortcuts.overlayVisibility;
+	return (await getNativeSettingsDefaults()).overlayVisibilityShortcut;
 }
 
 /** Remap the always-on show/hide shortcut via Rust (re-registers globally). */
@@ -112,7 +164,11 @@ export async function setOverlayVisibilityShortcut(
 	return invoke<string>("set_overlay_visibility_shortcut", { shortcut });
 }
 
-/** Convert a keyboard event into a Tauri / global-hotkey accelerator string. */
+/**
+ * Convert a keyboard event into a Tauri / global-hotkey accelerator string.
+ * Uses `event.code` (`KeyD`, `Digit1`, `Space`) — that matches `global-hotkey`'s
+ * `Code` names (aliases like `D` / `1` also work).
+ */
 export function keyboardEventToAccelerator(
 	event: KeyboardEvent,
 ): string | null {

@@ -7,6 +7,7 @@
 	import { ensureValidSession } from "$lib/auth/session";
 	import {
 		DEFAULT_SETTINGS,
+		applyAlwaysOnTop,
 		loadAlwaysOnTop,
 		loadAutoLaunch,
 		loadSoundEffects,
@@ -22,7 +23,8 @@
 	let messages = $state<ChatMessage[]>([]);
 	let soundEffects = $state(DEFAULT_SETTINGS.soundEffects);
 	let autoLaunch = $state(DEFAULT_SETTINGS.autoLaunch);
-	let alwaysOnTop = $state(DEFAULT_SETTINGS.alwaysOnTop);
+	// Paint placeholder — overwritten by loadAlwaysOnTop (Rust-owned default).
+	let alwaysOnTop = $state(true);
 	let replyGeneration = 0;
 
 	onMount(() => {
@@ -34,13 +36,20 @@
 				loadedAlwaysOnTop,
 			] = await Promise.all([
 				ensureValidSession(),
-				loadSoundEffects().catch(() => DEFAULT_SETTINGS.soundEffects),
-				loadAutoLaunch().catch(() => DEFAULT_SETTINGS.autoLaunch),
-				loadAlwaysOnTop().catch(() => DEFAULT_SETTINGS.alwaysOnTop),
+				loadSoundEffects(),
+				loadAutoLaunch(),
+				loadAlwaysOnTop(),
 			]);
 			soundEffects = loadedSoundEffects;
 			autoLaunch = loadedAutoLaunch;
 			alwaysOnTop = loadedAlwaysOnTop;
+			// Keep window flag in sync even if the overlay was created earlier
+			// with a stale always-on-top value.
+			try {
+				await applyAlwaysOnTop(loadedAlwaysOnTop);
+			} catch {
+				// Window API may be unavailable during teardown; UI still shows loaded value.
+			}
 			if (session) ready = true;
 		})();
 	});

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import * as Field from "$lib/components/ui/field/index.js";
 	import { Switch } from "$lib/components/ui/switch/index.js";
+	import { applyOptimisticToggle } from "$lib/settings/optimistic-toggle";
 	import {
 		DEFAULT_SETTINGS,
 		setAlwaysOnTop,
@@ -8,7 +9,8 @@
 	} from "$lib/settings/store";
 
 	let {
-		alwaysOnTop = $bindable(DEFAULT_SETTINGS.alwaysOnTop),
+		// Parent always binds loaded values; these are unbound fallbacks only.
+		alwaysOnTop = $bindable(true),
 		autoLaunch = $bindable(DEFAULT_SETTINGS.autoLaunch),
 	}: {
 		alwaysOnTop?: boolean;
@@ -18,30 +20,34 @@
 	let alwaysOnTopPending = $state(false);
 	let autoLaunchPending = $state(false);
 
-	async function handleAlwaysOnTopChange(checked: boolean) {
-		const previous = alwaysOnTop;
-		alwaysOnTop = checked;
-		alwaysOnTopPending = true;
-		try {
-			await setAlwaysOnTop(checked);
-		} catch {
-			alwaysOnTop = previous;
-		} finally {
-			alwaysOnTopPending = false;
-		}
+	function handleAlwaysOnTopChange(checked: boolean) {
+		return applyOptimisticToggle({
+			checked,
+			get: () => alwaysOnTop,
+			set: (value) => {
+				alwaysOnTop = value;
+			},
+			isPending: () => alwaysOnTopPending,
+			setPending: (pending) => {
+				alwaysOnTopPending = pending;
+			},
+			save: setAlwaysOnTop,
+		});
 	}
 
-	async function handleAutoLaunchChange(checked: boolean) {
-		const previous = autoLaunch;
-		autoLaunch = checked;
-		autoLaunchPending = true;
-		try {
-			await setAutoLaunch(checked);
-		} catch {
-			autoLaunch = previous;
-		} finally {
-			autoLaunchPending = false;
-		}
+	function handleAutoLaunchChange(checked: boolean) {
+		return applyOptimisticToggle({
+			checked,
+			get: () => autoLaunch,
+			set: (value) => {
+				autoLaunch = value;
+			},
+			isPending: () => autoLaunchPending,
+			setPending: (pending) => {
+				autoLaunchPending = pending;
+			},
+			save: setAutoLaunch,
+		});
 	}
 </script>
 
@@ -54,7 +60,6 @@
 		<Switch
 			id="always-on-top"
 			checked={alwaysOnTop}
-			disabled={alwaysOnTopPending}
 			onCheckedChange={handleAlwaysOnTopChange}
 		/>
 	</Field.Field>
@@ -67,7 +72,6 @@
 		<Switch
 			id="auto-launch"
 			checked={autoLaunch}
-			disabled={autoLaunchPending}
 			onCheckedChange={handleAutoLaunchChange}
 		/>
 	</Field.Field>
