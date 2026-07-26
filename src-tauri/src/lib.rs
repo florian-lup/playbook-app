@@ -1,6 +1,7 @@
 mod auth;
 mod game;
 mod settings;
+mod shortcuts;
 mod tray;
 
 use auth::{
@@ -8,6 +9,7 @@ use auth::{
     show_overlay,
 };
 use game::get_detected_game;
+use shortcuts::set_overlay_visibility_shortcut;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -18,6 +20,7 @@ pub fn run() {
     #[cfg(desktop)]
     {
         builder = builder
+            .plugin(tauri_plugin_global_shortcut::Builder::new().build())
             .plugin(tauri_plugin_autostart::Builder::new().build())
             .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
                 tray::show_window(app);
@@ -33,6 +36,7 @@ pub fn run() {
             show_auth,
             show_overlay,
             get_detected_game,
+            set_overlay_visibility_shortcut,
         ])
         .setup(|app| {
             tray::setup(app)?;
@@ -43,6 +47,14 @@ pub fn run() {
                 "auth"
             };
             create_window(app.handle(), label)?;
+
+            #[cfg(desktop)]
+            {
+                if let Err(err) = shortcuts::register_overlay_visibility_shortcut(app.handle()) {
+                    eprintln!("failed to register overlay visibility shortcut: {err}");
+                }
+            }
+
             Ok(())
         })
         .run(tauri::generate_context!())

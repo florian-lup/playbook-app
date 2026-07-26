@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-set-overlay-visibility-shortcut"
+description = "Allows remapping the overlay show/hide global shortcut"
+commands.allow = ["set_overlay_visibility_shortcut"]

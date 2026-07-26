@@ -8,7 +8,7 @@
 	import {
 		DEFAULT_SETTINGS,
 		loadAlwaysOnTop,
-		loadLaunchAtStartup,
+		loadAutoLaunch,
 		loadSoundEffects,
 	} from "$lib/settings/store";
 	import ChatInput from "./chat/chat-input.svelte";
@@ -21,7 +21,7 @@
 	let error = $state<string | null>(null);
 	let messages = $state<ChatMessage[]>([]);
 	let soundEffects = $state(DEFAULT_SETTINGS.soundEffects);
-	let launchAtStartup = $state(DEFAULT_SETTINGS.launchAtStartup);
+	let autoLaunch = $state(DEFAULT_SETTINGS.autoLaunch);
 	let alwaysOnTop = $state(DEFAULT_SETTINGS.alwaysOnTop);
 	let replyGeneration = 0;
 
@@ -30,16 +30,16 @@
 			const [
 				session,
 				loadedSoundEffects,
-				loadedLaunchAtStartup,
+				loadedAutoLaunch,
 				loadedAlwaysOnTop,
 			] = await Promise.all([
 				ensureValidSession(),
 				loadSoundEffects().catch(() => DEFAULT_SETTINGS.soundEffects),
-				loadLaunchAtStartup().catch(() => DEFAULT_SETTINGS.launchAtStartup),
+				loadAutoLaunch().catch(() => DEFAULT_SETTINGS.autoLaunch),
 				loadAlwaysOnTop().catch(() => DEFAULT_SETTINGS.alwaysOnTop),
 			]);
 			soundEffects = loadedSoundEffects;
-			launchAtStartup = loadedLaunchAtStartup;
+			autoLaunch = loadedAutoLaunch;
 			alwaysOnTop = loadedAlwaysOnTop;
 			if (session) ready = true;
 		})();
@@ -99,7 +99,7 @@
 				</Button>
 				<SettingsDialog
 					bind:soundEffects
-					bind:launchAtStartup
+					bind:autoLaunch
 					bind:alwaysOnTop
 				/>
 				<SessionMenu onerror={(message) => (error = message)} />

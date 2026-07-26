@@ -11,10 +11,10 @@
 	import { DEFAULT_SETTINGS } from "$lib/settings/store";
 	import { cn } from "$lib/utils.js";
 	import AppearanceSettings from "./appearance-settings.svelte";
-	import KeybindingsSettings from "./keybindings-settings.svelte";
+	import ShortcutsSettings from "./shortcuts-settings.svelte";
 	import SystemSettings from "./system-settings.svelte";
 
-	type SettingsSection = "appearance" | "system" | "keybindings";
+	type SettingsSection = "appearance" | "system" | "shortcuts";
 
 	const sections: {
 		id: SettingsSection;
@@ -35,8 +35,8 @@
 			icon: MonitorIcon,
 		},
 		{
-			id: "keybindings",
-			label: "Keybindings",
+			id: "shortcuts",
+			label: "Shortcuts",
 			description: "Keyboard shortcuts",
 			icon: KeyboardIcon,
 		},
@@ -44,11 +44,11 @@
 
 	let {
 		soundEffects = $bindable(false),
-		launchAtStartup = $bindable(DEFAULT_SETTINGS.launchAtStartup),
+		autoLaunch = $bindable(DEFAULT_SETTINGS.autoLaunch),
 		alwaysOnTop = $bindable(DEFAULT_SETTINGS.alwaysOnTop),
 	}: {
 		soundEffects?: boolean;
-		launchAtStartup?: boolean;
+		autoLaunch?: boolean;
 		alwaysOnTop?: boolean;
 	} = $props();
 
@@ -133,9 +133,9 @@
 					bind:theme
 				/>
 			{:else if activeSection === "system"}
-				<SystemSettings bind:alwaysOnTop bind:launchAtStartup />
-			{:else if activeSection === "keybindings"}
-				<KeybindingsSettings />
+				<SystemSettings bind:alwaysOnTop bind:autoLaunch />
+			{:else if activeSection === "shortcuts"}
+				<ShortcutsSettings />
 			{/if}
 		{/if}
 	</Dialog.Content>

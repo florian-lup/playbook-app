@@ -4,19 +4,19 @@
 	import {
 		DEFAULT_SETTINGS,
 		setAlwaysOnTop,
-		setLaunchAtStartup,
+		setAutoLaunch,
 	} from "$lib/settings/store";
 
 	let {
 		alwaysOnTop = $bindable(DEFAULT_SETTINGS.alwaysOnTop),
-		launchAtStartup = $bindable(DEFAULT_SETTINGS.launchAtStartup),
+		autoLaunch = $bindable(DEFAULT_SETTINGS.autoLaunch),
 	}: {
 		alwaysOnTop?: boolean;
-		launchAtStartup?: boolean;
+		autoLaunch?: boolean;
 	} = $props();
 
 	let alwaysOnTopPending = $state(false);
-	let launchAtStartupPending = $state(false);
+	let autoLaunchPending = $state(false);
 
 	async function handleAlwaysOnTopChange(checked: boolean) {
 		const previous = alwaysOnTop;
@@ -31,16 +31,16 @@
 		}
 	}
 
-	async function handleLaunchAtStartupChange(checked: boolean) {
-		const previous = launchAtStartup;
-		launchAtStartup = checked;
-		launchAtStartupPending = true;
+	async function handleAutoLaunchChange(checked: boolean) {
+		const previous = autoLaunch;
+		autoLaunch = checked;
+		autoLaunchPending = true;
 		try {
-			await setLaunchAtStartup(checked);
+			await setAutoLaunch(checked);
 		} catch {
-			launchAtStartup = previous;
+			autoLaunch = previous;
 		} finally {
-			launchAtStartupPending = false;
+			autoLaunchPending = false;
 		}
 	}
 </script>
@@ -61,14 +61,14 @@
 
 	<Field.Field orientation="horizontal">
 		<Field.Content>
-			<Field.Label for="launch-at-startup">Auto launch</Field.Label>
+			<Field.Label for="auto-launch">Auto launch</Field.Label>
 			<Field.Description>Open Playbook on PC startup</Field.Description>
 		</Field.Content>
 		<Switch
-			id="launch-at-startup"
-			checked={launchAtStartup}
-			disabled={launchAtStartupPending}
-			onCheckedChange={handleLaunchAtStartupChange}
+			id="auto-launch"
+			checked={autoLaunch}
+			disabled={autoLaunchPending}
+			onCheckedChange={handleAutoLaunchChange}
 		/>
 	</Field.Field>
 </Field.Group>

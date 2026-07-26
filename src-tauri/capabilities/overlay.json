@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "overlay",
-  "description": "Capabilities for the overlay window",
+  "description": "Overlay-only: settings, autostart, always-on-top, game detection, shortcut remap",
   "windows": [
     "overlay"
   ],
@@ -9,6 +9,7 @@
     "store:default",
     "autostart:default",
     "core:window:allow-set-always-on-top",
-    "allow-get-detected-game"
+    "allow-get-detected-game",
+    "allow-set-overlay-visibility-shortcut"
   ]
 }
