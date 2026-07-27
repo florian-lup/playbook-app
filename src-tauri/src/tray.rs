@@ -9,7 +9,7 @@ use crate::auth::try_reveal_window;
 const WINDOW_LABELS: [&str; 2] = ["overlay", "auth"];
 
 pub(crate) fn setup(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
-    let quit = MenuItem::with_id(app, "quit", "Quit Playbook", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
     let menu = MenuBuilder::new(app).item(&quit).build()?;
 
     let icon = app

@@ -25,13 +25,13 @@
 		{
 			id: "appearance",
 			label: "Appearance",
-			description: "Theme, opacity, and sound",
+			description: "Theme and opacity",
 			icon: PaletteIcon,
 		},
 		{
 			id: "system",
 			label: "System",
-			description: "Window and startup behavior",
+			description: "Window, startup, and sound",
 			icon: MonitorIcon,
 		},
 		{
@@ -131,13 +131,14 @@
 			</Dialog.Header>
 
 			{#if activeSection === "appearance"}
-				<AppearanceSettings
-					bind:soundEffects
-					bind:opacity
-					bind:theme
-				/>
+				<AppearanceSettings bind:opacity bind:theme />
 			{:else if activeSection === "system"}
-				<SystemSettings bind:alwaysOnTop bind:launchHidden bind:autoLaunch />
+				<SystemSettings
+					bind:soundEffects
+					bind:alwaysOnTop
+					bind:launchHidden
+					bind:autoLaunch
+				/>
 			{:else if activeSection === "shortcuts"}
 				<ShortcutsSettings />
 			{/if}
