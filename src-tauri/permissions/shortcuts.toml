@@ -2,3 +2,8 @@
 identifier = "allow-set-overlay-visibility-shortcut"
 description = "Allows remapping the overlay show/hide global shortcut"
 commands.allow = ["set_overlay_visibility_shortcut"]
+
+[[permission]]
+identifier = "allow-set-overlay-interactive-shortcut"
+description = "Allows remapping the overlay interactive mode (click-through) global shortcut"
+commands.allow = ["set_overlay_interactive_shortcut"]

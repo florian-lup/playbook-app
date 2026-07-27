@@ -12,7 +12,7 @@ use auth::{
 use focus::{enable_overlay_focus, release_overlay_focus};
 use game::get_detected_game;
 use settings::get_native_settings_defaults;
-use shortcuts::set_overlay_visibility_shortcut;
+use shortcuts::{set_overlay_interactive_shortcut, set_overlay_visibility_shortcut};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -41,6 +41,7 @@ pub fn run() {
             get_detected_game,
             get_native_settings_defaults,
             set_overlay_visibility_shortcut,
+            set_overlay_interactive_shortcut,
             enable_overlay_focus,
             release_overlay_focus,
         ])
@@ -58,6 +59,9 @@ pub fn run() {
             {
                 if let Err(err) = shortcuts::register_overlay_visibility_shortcut(app.handle()) {
                     eprintln!("failed to register overlay visibility shortcut: {err}");
+                }
+                if let Err(err) = shortcuts::register_overlay_interactive_shortcut(app.handle()) {
+                    eprintln!("failed to register overlay interactive shortcut: {err}");
                 }
             }
 

@@ -13,6 +13,7 @@
     "allow-release-overlay-focus",
     "allow-get-detected-game",
     "allow-get-native-settings-defaults",
-    "allow-set-overlay-visibility-shortcut"
+    "allow-set-overlay-visibility-shortcut",
+    "allow-set-overlay-interactive-shortcut"
   ]
 }

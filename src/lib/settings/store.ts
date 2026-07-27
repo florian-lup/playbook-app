@@ -11,12 +11,14 @@ const NATIVE_FALLBACK = {
 	alwaysOnTop: true,
 	launchHidden: false,
 	overlayVisibilityShortcut: "Control+Space",
+	overlayInteractiveShortcut: "Shift+Space",
 } as const;
 
 type NativeSettingsDefaults = {
 	alwaysOnTop: boolean;
 	launchHidden: boolean;
 	overlayVisibilityShortcut: string;
+	overlayInteractiveShortcut: string;
 };
 
 /**
@@ -162,6 +164,7 @@ export async function setLaunchHidden(value: boolean): Promise<void> {
 
 type StoredShortcuts = {
 	overlayVisibility?: unknown;
+	overlayInteractive?: unknown;
 };
 
 /** Stored value, else Rust default. Never throws. */
@@ -185,6 +188,29 @@ export async function setOverlayVisibilityShortcut(
 	shortcut: string,
 ): Promise<string> {
 	return invoke<string>("set_overlay_visibility_shortcut", { shortcut });
+}
+
+/** Stored value, else Rust default. Never throws. */
+export async function loadOverlayInteractiveShortcut(): Promise<string> {
+	try {
+		const store = await getStore();
+		const shortcuts = await store.get<StoredShortcuts>("shortcuts");
+		const nested = shortcuts?.overlayInteractive;
+		if (typeof nested === "string" && nested.length > 0) {
+			return nested;
+		}
+	} catch {
+		// Prefer Rust default when the store is unavailable.
+	}
+
+	return (await getNativeSettingsDefaults()).overlayInteractiveShortcut;
+}
+
+/** Remap the interactive-mode shortcut via Rust (re-registers globally). */
+export async function setOverlayInteractiveShortcut(
+	shortcut: string,
+): Promise<string> {
+	return invoke<string>("set_overlay_interactive_shortcut", { shortcut });
 }
 
 /**
