@@ -47,6 +47,8 @@
 		autoLaunch = $bindable(DEFAULT_SETTINGS.autoLaunch),
 		alwaysOnTop = $bindable(DEFAULT_SETTINGS.alwaysOnTop),
 		launchHidden = $bindable(DEFAULT_SETTINGS.launchHidden),
+		hardwareAcceleration = $bindable(DEFAULT_SETTINGS.hardwareAcceleration),
+		appliedHardwareAcceleration = DEFAULT_SETTINGS.hardwareAcceleration,
 		overlayVisibilityShortcut = $bindable(""),
 		overlayInteractiveShortcut = $bindable(""),
 	}: {
@@ -54,6 +56,8 @@
 		autoLaunch?: boolean;
 		alwaysOnTop?: boolean;
 		launchHidden?: boolean;
+		hardwareAcceleration?: boolean;
+		appliedHardwareAcceleration?: boolean;
 		overlayVisibilityShortcut?: string;
 		overlayInteractiveShortcut?: string;
 	} = $props();
@@ -142,6 +146,8 @@
 					bind:soundEffects
 					bind:alwaysOnTop
 					bind:launchHidden
+					bind:hardwareAcceleration
+					{appliedHardwareAcceleration}
 					bind:autoLaunch
 				/>
 			{:else if activeSection === "shortcuts"}

@@ -5,8 +5,9 @@ import { load, type Store } from "@tauri-apps/plugin-store";
 
 /**
  * Defaults for UI-owned settings (`soundEffects`, `autoLaunch`).
- * `alwaysOnTop` / `launchHidden` are paint placeholders until Rust loaders
- * resolve — keep those two in sync with `DEFAULT_*` in `src-tauri/src/settings.rs`.
+ * `alwaysOnTop` / `launchHidden` / `hardwareAcceleration` are paint placeholders
+ * until Rust loaders resolve — keep those in sync with `DEFAULT_*` in
+ * `src-tauri/src/settings.rs`.
  * Native settings are read/written only via Rust commands (not the JS store).
  *
  * Model: missing store key → default; user change → persist override.
@@ -16,11 +17,13 @@ export const DEFAULT_SETTINGS: {
 	autoLaunch: boolean;
 	alwaysOnTop: boolean;
 	launchHidden: boolean;
+	hardwareAcceleration: boolean;
 } = {
 	soundEffects: false,
 	autoLaunch: true,
 	alwaysOnTop: true,
 	launchHidden: false,
+	hardwareAcceleration: true,
 };
 
 let storePromise: Promise<Store> | null = null;
@@ -114,6 +117,16 @@ export async function loadLaunchHidden(): Promise<boolean> {
 /** Persist via Rust — takes effect on the next cold launch of the overlay. */
 export async function setLaunchHidden(value: boolean): Promise<void> {
 	await invoke("set_launch_hidden", { value });
+}
+
+/** Stored override, else Rust default. */
+export async function loadHardwareAcceleration(): Promise<boolean> {
+	return invoke<boolean>("get_hardware_acceleration");
+}
+
+/** Persist via Rust — takes effect on the next app restart. */
+export async function setHardwareAcceleration(value: boolean): Promise<void> {
+	await invoke("set_hardware_acceleration", { value });
 }
 
 export type MonitorInfo = {

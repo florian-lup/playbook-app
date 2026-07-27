@@ -14,6 +14,7 @@
 		saveSoundEffects,
 		setAlwaysOnTop,
 		setAutoLaunch,
+		setHardwareAcceleration,
 		setLaunchHidden,
 		setOverlayMonitor,
 		type MonitorInfo,
@@ -24,17 +25,22 @@
 		soundEffects = $bindable(DEFAULT_SETTINGS.soundEffects),
 		alwaysOnTop = $bindable(DEFAULT_SETTINGS.alwaysOnTop),
 		launchHidden = $bindable(DEFAULT_SETTINGS.launchHidden),
+		hardwareAcceleration = $bindable(DEFAULT_SETTINGS.hardwareAcceleration),
+		appliedHardwareAcceleration = DEFAULT_SETTINGS.hardwareAcceleration,
 		autoLaunch = $bindable(DEFAULT_SETTINGS.autoLaunch),
 	}: {
 		soundEffects?: boolean;
 		alwaysOnTop?: boolean;
 		launchHidden?: boolean;
+		hardwareAcceleration?: boolean;
+		appliedHardwareAcceleration?: boolean;
 		autoLaunch?: boolean;
 	} = $props();
 
 	let soundEffectsPending = $state(false);
 	let alwaysOnTopPending = $state(false);
 	let launchHiddenPending = $state(false);
+	let hardwareAccelerationPending = $state(false);
 	let autoLaunchPending = $state(false);
 	let displayPending = $state(false);
 	let displayOpen = $state(false);
@@ -104,6 +110,21 @@
 				launchHiddenPending = pending;
 			},
 			save: setLaunchHidden,
+		});
+	}
+
+	function handleHardwareAccelerationChange(checked: boolean) {
+		return applyOptimisticToggle({
+			checked,
+			get: () => hardwareAcceleration,
+			set: (value) => {
+				hardwareAcceleration = value;
+			},
+			isPending: () => hardwareAccelerationPending,
+			setPending: (pending) => {
+				hardwareAccelerationPending = pending;
+			},
+			save: setHardwareAcceleration,
 		});
 	}
 
@@ -227,6 +248,25 @@
 			checked={launchHidden}
 			onCheckedChange={handleLaunchHiddenChange}
 		/>
+	</Field.Field>
+
+	<Field.Field orientation="horizontal">
+		<Field.Content>
+			<Field.Label for="hardware-acceleration"
+				>Hardware acceleration</Field.Label
+			>
+			<Field.Description>Use GPU for rendering</Field.Description>
+		</Field.Content>
+		<div class="flex items-center gap-2">
+			{#if hardwareAcceleration !== appliedHardwareAcceleration}
+				<span class="text-muted-foreground text-xs">Restart</span>
+			{/if}
+			<Switch
+				id="hardware-acceleration"
+				checked={hardwareAcceleration}
+				onCheckedChange={handleHardwareAccelerationChange}
+			/>
+		</div>
 	</Field.Field>
 
 	<Field.Field orientation="horizontal">

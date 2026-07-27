@@ -16,6 +16,8 @@
     "allow-set-always-on-top",
     "allow-get-launch-hidden",
     "allow-set-launch-hidden",
+    "allow-get-hardware-acceleration",
+    "allow-set-hardware-acceleration",
     "allow-list-monitors",
     "allow-get-overlay-monitor",
     "allow-set-overlay-monitor",

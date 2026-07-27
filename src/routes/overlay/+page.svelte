@@ -10,6 +10,7 @@
 		applyAlwaysOnTop,
 		loadAlwaysOnTop,
 		loadAutoLaunch,
+		loadHardwareAcceleration,
 		loadLaunchHidden,
 		loadOverlayInteractiveShortcut,
 		loadOverlayVisibilityShortcut,
@@ -33,6 +34,9 @@
 	let autoLaunch = $state(DEFAULT_SETTINGS.autoLaunch);
 	let alwaysOnTop = $state(DEFAULT_SETTINGS.alwaysOnTop);
 	let launchHidden = $state(DEFAULT_SETTINGS.launchHidden);
+	let hardwareAcceleration = $state(DEFAULT_SETTINGS.hardwareAcceleration);
+	/** Value applied to WebView2 this process — restart needed when the toggle differs. */
+	let appliedHardwareAcceleration = $state(DEFAULT_SETTINGS.hardwareAcceleration);
 	let overlayVisibilityShortcut = $state("");
 	let overlayInteractiveShortcut = $state("");
 	let replyGeneration = 0;
@@ -45,6 +49,7 @@
 				loadedAutoLaunch,
 				loadedAlwaysOnTop,
 				loadedLaunchHidden,
+				loadedHardwareAcceleration,
 				loadedVisibilityShortcut,
 				loadedInteractiveShortcut,
 			] = await Promise.all([
@@ -53,6 +58,7 @@
 				loadAutoLaunch(),
 				loadAlwaysOnTop(),
 				loadLaunchHidden(),
+				loadHardwareAcceleration(),
 				loadOverlayVisibilityShortcut(),
 				loadOverlayInteractiveShortcut(),
 			]);
@@ -60,6 +66,8 @@
 			autoLaunch = loadedAutoLaunch;
 			alwaysOnTop = loadedAlwaysOnTop;
 			launchHidden = loadedLaunchHidden;
+			hardwareAcceleration = loadedHardwareAcceleration;
+			appliedHardwareAcceleration = loadedHardwareAcceleration;
 			overlayVisibilityShortcut = loadedVisibilityShortcut;
 			overlayInteractiveShortcut = loadedInteractiveShortcut;
 			// Keep window flag in sync even if the overlay was created earlier
@@ -162,6 +170,8 @@
 					bind:autoLaunch
 					bind:alwaysOnTop
 					bind:launchHidden
+					bind:hardwareAcceleration
+					{appliedHardwareAcceleration}
 					bind:overlayVisibilityShortcut
 					bind:overlayInteractiveShortcut
 				/>

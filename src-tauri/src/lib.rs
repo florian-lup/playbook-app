@@ -14,8 +14,9 @@ use focus::{enable_overlay_focus, release_overlay_focus};
 use game::get_detected_game;
 use placement::{get_overlay_monitor, list_monitors, set_overlay_monitor};
 use settings::{
-    get_always_on_top, get_launch_hidden, get_overlay_interactive_shortcut,
-    get_overlay_visibility_shortcut, set_always_on_top, set_launch_hidden,
+    get_always_on_top, get_hardware_acceleration, get_launch_hidden,
+    get_overlay_interactive_shortcut, get_overlay_visibility_shortcut, set_always_on_top,
+    set_hardware_acceleration, set_launch_hidden,
 };
 use shortcuts::{set_overlay_interactive_shortcut, set_overlay_visibility_shortcut};
 
@@ -48,6 +49,8 @@ pub fn run() {
             set_always_on_top,
             get_launch_hidden,
             set_launch_hidden,
+            get_hardware_acceleration,
+            set_hardware_acceleration,
             list_monitors,
             get_overlay_monitor,
             set_overlay_monitor,
@@ -60,6 +63,9 @@ pub fn run() {
         ])
         .setup(|app| {
             tray::setup(app)?;
+
+            // WebView GPU flags must be set before any window is created.
+            settings::apply_hardware_acceleration(app.handle());
 
             let label = if has_stored_session() {
                 "overlay"

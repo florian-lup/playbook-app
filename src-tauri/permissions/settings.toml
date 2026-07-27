@@ -19,6 +19,16 @@ description = "Allows persisting the launch-hidden setting"
 commands.allow = ["set_launch_hidden"]
 
 [[permission]]
+identifier = "allow-get-hardware-acceleration"
+description = "Allows reading the hardware-acceleration setting (stored override or default)"
+commands.allow = ["get_hardware_acceleration"]
+
+[[permission]]
+identifier = "allow-set-hardware-acceleration"
+description = "Allows persisting the hardware-acceleration setting (applies on next restart)"
+commands.allow = ["set_hardware_acceleration"]
+
+[[permission]]
 identifier = "allow-get-overlay-visibility-shortcut"
 description = "Allows reading the overlay show/hide shortcut (stored override or default)"
 commands.allow = ["get_overlay_visibility_shortcut"]

@@ -5,6 +5,7 @@ use tauri_plugin_store::StoreExt;
 const SETTINGS_FILE: &str = "settings.json";
 const ALWAYS_ON_TOP_KEY: &str = "alwaysOnTop";
 const LAUNCH_HIDDEN_KEY: &str = "launchHidden";
+const HARDWARE_ACCELERATION_KEY: &str = "hardwareAcceleration";
 const SHORTCUTS_KEY: &str = "shortcuts";
 const OVERLAY_VISIBILITY_KEY: &str = "overlayVisibility";
 const OVERLAY_INTERACTIVE_KEY: &str = "overlayInteractive";
@@ -14,6 +15,7 @@ const OVERLAY_LABEL: &str = "overlay";
 
 const DEFAULT_ALWAYS_ON_TOP: bool = true;
 const DEFAULT_LAUNCH_HIDDEN: bool = false;
+const DEFAULT_HARDWARE_ACCELERATION: bool = true;
 const DEFAULT_OVERLAY_VISIBILITY_SHORTCUT: &str = "Control+Space";
 const DEFAULT_OVERLAY_INTERACTIVE_SHORTCUT: &str = "Shift+Space";
 
@@ -54,6 +56,18 @@ pub fn set_launch_hidden(app: AppHandle, value: bool) -> Result<(), String> {
 
 /// Stored override, else default.
 #[tauri::command]
+pub fn get_hardware_acceleration(app: AppHandle) -> bool {
+    hardware_acceleration(&app)
+}
+
+/// Persist override — takes effect on the next app restart (WebView args).
+#[tauri::command]
+pub fn set_hardware_acceleration(app: AppHandle, value: bool) -> Result<(), String> {
+    save_bool(&app, HARDWARE_ACCELERATION_KEY, value)
+}
+
+/// Stored override, else default.
+#[tauri::command]
 pub fn get_overlay_visibility_shortcut(app: AppHandle) -> String {
     overlay_visibility_shortcut(&app)
 }
@@ -86,6 +100,31 @@ pub(crate) fn launch_hidden(app: &AppHandle) -> bool {
         Some(value) => value.as_bool().unwrap_or(DEFAULT_LAUNCH_HIDDEN),
         None => DEFAULT_LAUNCH_HIDDEN,
     }
+}
+
+/// Whether the webview should use GPU / hardware acceleration (default on).
+pub(crate) fn hardware_acceleration(app: &AppHandle) -> bool {
+    let Ok(store) = app.store(SETTINGS_FILE) else {
+        return DEFAULT_HARDWARE_ACCELERATION;
+    };
+
+    match store.get(HARDWARE_ACCELERATION_KEY) {
+        Some(value) => value.as_bool().unwrap_or(DEFAULT_HARDWARE_ACCELERATION),
+        None => DEFAULT_HARDWARE_ACCELERATION,
+    }
+}
+
+/// Apply WebView2 GPU flags from the stored preference (Windows-only build).
+///
+/// Must run before any webview is created. Changing the setting mid-session
+/// requires an app restart to take effect.
+pub(crate) fn apply_hardware_acceleration(app: &AppHandle) {
+    if hardware_acceleration(app) {
+        return;
+    }
+
+    // WebView2 reads this when the browser environment is created.
+    std::env::set_var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--disable-gpu");
 }
 
 /// Read `shortcuts.overlayVisibility` from the shared settings store.
