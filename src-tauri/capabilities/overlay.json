@@ -9,6 +9,8 @@
     "store:default",
     "autostart:default",
     "core:window:allow-set-always-on-top",
+    "allow-enable-overlay-focus",
+    "allow-release-overlay-focus",
     "allow-get-detected-game",
     "allow-get-native-settings-defaults",
     "allow-set-overlay-visibility-shortcut"

@@ -82,6 +82,11 @@
 		if (!trimmed) return;
 		if (listening) stopListening();
 		onsend?.(trimmed);
+		// Blur before clearing so disabling the submit button does not
+		// move focus into the textarea.
+		if (document.activeElement instanceof HTMLElement) {
+			document.activeElement.blur();
+		}
 		message = "";
 		dictationError = null;
 	}

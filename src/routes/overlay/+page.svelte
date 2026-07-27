@@ -15,6 +15,11 @@
 	} from "$lib/settings/store";
 	import ChatInput from "./chat/chat-input.svelte";
 	import ChatMessages, { type ChatMessage } from "./chat/chat-messages.svelte";
+	import {
+		enableOverlayFocus,
+		isEditableElement,
+		releaseOverlayFocus,
+	} from "./focus";
 	import SessionMenu from "./session-menu.svelte";
 	import SettingsDialog from "./settings/settings-dialog.svelte";
 	import GameStatus from "./game-status.svelte";
@@ -57,6 +62,38 @@
 			}
 			if (session) ready = true;
 		})();
+
+		// Listen on the document root so portaled UI (settings dialog, menus)
+		// does not look like a leave — only leaving the window releases focus.
+		const root = document.documentElement;
+
+		const handleMouseLeave = () => {
+			if (isEditableElement(document.activeElement)) return;
+			void releaseOverlayFocus();
+		};
+
+		const handleMouseEnter = () => {
+			void enableOverlayFocus();
+		};
+
+		const handleKeyDown = (event: KeyboardEvent) => {
+			if (event.key !== "Escape") return;
+			if (!isEditableElement(document.activeElement)) return;
+
+			event.preventDefault();
+			// releaseOverlayFocus blurs the active element itself.
+			void releaseOverlayFocus();
+		};
+
+		root.addEventListener("mouseleave", handleMouseLeave);
+		root.addEventListener("mouseenter", handleMouseEnter);
+		window.addEventListener("keydown", handleKeyDown);
+
+		return () => {
+			root.removeEventListener("mouseleave", handleMouseLeave);
+			root.removeEventListener("mouseenter", handleMouseEnter);
+			window.removeEventListener("keydown", handleKeyDown);
+		};
 	});
 
 	function handleNewChat() {

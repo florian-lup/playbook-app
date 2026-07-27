@@ -1,4 +1,5 @@
 mod auth;
+mod focus;
 mod game;
 mod settings;
 mod shortcuts;
@@ -8,6 +9,7 @@ use auth::{
     clear_session, create_window, get_session, has_stored_session, save_session, show_auth,
     show_overlay,
 };
+use focus::{enable_overlay_focus, release_overlay_focus};
 use game::get_detected_game;
 use settings::get_native_settings_defaults;
 use shortcuts::set_overlay_visibility_shortcut;
@@ -39,6 +41,8 @@ pub fn run() {
             get_detected_game,
             get_native_settings_defaults,
             set_overlay_visibility_shortcut,
+            enable_overlay_focus,
+            release_overlay_focus,
         ])
         .setup(|app| {
             tray::setup(app)?;

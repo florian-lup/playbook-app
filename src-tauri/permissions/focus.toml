@@ -1,0 +1,9 @@
+[[permission]]
+identifier = "allow-enable-overlay-focus"
+description = "Allows re-enabling overlay keyboard focus after a focus release"
+commands.allow = ["enable_overlay_focus"]
+
+[[permission]]
+identifier = "allow-release-overlay-focus"
+description = "Allows releasing overlay focus back to the previously focused app"
+commands.allow = ["release_overlay_focus"]

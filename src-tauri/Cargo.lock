@@ -21,6 +21,7 @@ dependencies = [
  "tauri-plugin-store",
  "tokio",
  "win32-version-info",
+ "windows 0.61.3",
 ]
 
 [[package]]
