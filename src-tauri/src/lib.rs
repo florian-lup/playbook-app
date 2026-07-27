@@ -1,6 +1,7 @@
 mod auth;
 mod focus;
 mod game;
+mod placement;
 mod settings;
 mod shortcuts;
 mod tray;
@@ -11,6 +12,7 @@ use auth::{
 };
 use focus::{enable_overlay_focus, release_overlay_focus};
 use game::get_detected_game;
+use placement::{get_overlay_monitor, list_monitors, set_overlay_monitor};
 use settings::{
     get_always_on_top, get_launch_hidden, get_overlay_interactive_shortcut,
     get_overlay_visibility_shortcut, set_always_on_top, set_launch_hidden,
@@ -46,6 +48,9 @@ pub fn run() {
             set_always_on_top,
             get_launch_hidden,
             set_launch_hidden,
+            list_monitors,
+            get_overlay_monitor,
+            set_overlay_monitor,
             get_overlay_visibility_shortcut,
             get_overlay_interactive_shortcut,
             set_overlay_visibility_shortcut,

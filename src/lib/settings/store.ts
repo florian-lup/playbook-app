@@ -116,6 +116,27 @@ export async function setLaunchHidden(value: boolean): Promise<void> {
 	await invoke("set_launch_hidden", { value });
 }
 
+export type MonitorInfo = {
+	name: string | null;
+	label: string;
+	isPrimary: boolean;
+};
+
+/** Connected monitors for the display picker (primary first). */
+export async function listMonitors(): Promise<MonitorInfo[]> {
+	return invoke<MonitorInfo[]>("list_monitors");
+}
+
+/** Preferred overlay monitor name (`null` = primary). */
+export async function loadOverlayMonitor(): Promise<string | null> {
+	return invoke<string | null>("get_overlay_monitor");
+}
+
+/** Persist preferred monitor and move the overlay there immediately. */
+export async function setOverlayMonitor(name: string | null): Promise<void> {
+	await invoke("set_overlay_monitor", { name });
+}
+
 /** Stored override, else Rust default. */
 export async function loadOverlayVisibilityShortcut(): Promise<string> {
 	return invoke<string>("get_overlay_visibility_shortcut");

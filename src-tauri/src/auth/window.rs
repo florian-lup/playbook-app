@@ -3,7 +3,7 @@ use std::time::Duration;
 use tauri::{AppHandle, Manager, WebviewWindow, WebviewWindowBuilder};
 use tokio::sync::Mutex;
 
-use crate::settings;
+use crate::{placement, settings};
 
 const AUTH_LABEL: &str = "auth";
 const OVERLAY_LABEL: &str = "overlay";
@@ -61,7 +61,15 @@ pub(crate) fn create_window(app: &AppHandle, label: &str) -> Result<(), String> 
             .visible(!settings::launch_hidden(app));
     }
 
-    builder.build().map_err(|e| e.to_string())?;
+    let window = builder.build().map_err(|e| e.to_string())?;
+
+    if label == OVERLAY_LABEL {
+        if let Err(err) = placement::apply_overlay_placement(app, &window) {
+            eprintln!("failed to apply overlay placement: {err}");
+        }
+        placement::attach_placement_listener(&window);
+    }
+
     Ok(())
 }
 

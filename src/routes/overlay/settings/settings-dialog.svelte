@@ -31,7 +31,7 @@
 		{
 			id: "system",
 			label: "System",
-			description: "Window, startup, and sound",
+			description: "Display, startup, and sound",
 			icon: MonitorIcon,
 		},
 		{
@@ -90,7 +90,9 @@
 		{#if activeSection === null}
 			<Dialog.Header>
 				<Dialog.Title>Settings</Dialog.Title>
-				<Dialog.Description>Manage your Playbook preferences.</Dialog.Description>
+				<Dialog.Description
+					>Manage your Playbook preferences.</Dialog.Description
+				>
 			</Dialog.Header>
 
 			<nav class="flex flex-col gap-1" aria-label="Settings categories">

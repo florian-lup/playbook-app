@@ -27,3 +27,18 @@ commands.allow = ["get_overlay_visibility_shortcut"]
 identifier = "allow-get-overlay-interactive-shortcut"
 description = "Allows reading the overlay interactive-mode shortcut (stored override or default)"
 commands.allow = ["get_overlay_interactive_shortcut"]
+
+[[permission]]
+identifier = "allow-list-monitors"
+description = "Allows listing connected monitors for the overlay display picker"
+commands.allow = ["list_monitors"]
+
+[[permission]]
+identifier = "allow-get-overlay-monitor"
+description = "Allows reading the preferred overlay monitor setting"
+commands.allow = ["get_overlay_monitor"]
+
+[[permission]]
+identifier = "allow-set-overlay-monitor"
+description = "Allows persisting the preferred overlay monitor and moving the overlay to it"
+commands.allow = ["set_overlay_monitor"]

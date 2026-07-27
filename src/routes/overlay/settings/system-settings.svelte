@@ -1,14 +1,24 @@
 <script lang="ts">
+	import { onMount } from "svelte";
+	import CheckIcon from "@lucide/svelte/icons/check";
+	import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
+	import { Button, buttonVariants } from "$lib/components/ui/button/index.js";
 	import * as Field from "$lib/components/ui/field/index.js";
+	import * as Popover from "$lib/components/ui/popover/index.js";
 	import { Switch } from "$lib/components/ui/switch/index.js";
 	import { applyOptimisticToggle } from "$lib/settings/optimistic-toggle";
 	import {
 		DEFAULT_SETTINGS,
+		listMonitors,
+		loadOverlayMonitor,
 		saveSoundEffects,
 		setAlwaysOnTop,
 		setAutoLaunch,
 		setLaunchHidden,
+		setOverlayMonitor,
+		type MonitorInfo,
 	} from "$lib/settings/store";
+	import { cn } from "$lib/utils.js";
 
 	let {
 		soundEffects = $bindable(DEFAULT_SETTINGS.soundEffects),
@@ -26,6 +36,31 @@
 	let alwaysOnTopPending = $state(false);
 	let launchHiddenPending = $state(false);
 	let autoLaunchPending = $state(false);
+	let displayPending = $state(false);
+	let displayOpen = $state(false);
+	let monitors = $state<MonitorInfo[]>([]);
+	let overlayMonitor = $state("");
+
+	const selectedLabel = $derived(
+		monitors.find((monitor) => optionValue(monitor) === overlayMonitor)
+			?.label ?? "Primary",
+	);
+
+	onMount(() => {
+		void (async () => {
+			try {
+				const [listed, selected] = await Promise.all([
+					listMonitors(),
+					loadOverlayMonitor(),
+				]);
+				monitors = listed;
+				overlayMonitor = selected ?? "";
+			} catch {
+				monitors = [];
+				overlayMonitor = "";
+			}
+		})();
+	});
 
 	function handleSoundEffectsChange(checked: boolean) {
 		return applyOptimisticToggle({
@@ -86,9 +121,77 @@
 			save: setAutoLaunch,
 		});
 	}
+
+	async function handleDisplaySelect(next: string) {
+		if (displayPending || next === overlayMonitor) {
+			displayOpen = false;
+			return;
+		}
+		const previous = overlayMonitor;
+		overlayMonitor = next;
+		displayOpen = false;
+		displayPending = true;
+		try {
+			await setOverlayMonitor(next === "" ? null : next);
+		} catch {
+			overlayMonitor = previous;
+		} finally {
+			displayPending = false;
+		}
+	}
+
+	function optionValue(monitor: MonitorInfo): string {
+		if (monitor.isPrimary) return "";
+		return monitor.name ?? "";
+	}
 </script>
 
 <Field.Group>
+	<Field.Field orientation="horizontal">
+		<Field.Content>
+			<Field.Label for="overlay-display">Display</Field.Label>
+			<Field.Description>Choose monitor</Field.Description>
+		</Field.Content>
+		<Popover.Root bind:open={displayOpen}>
+			<Popover.Trigger
+				id="overlay-display"
+				class={cn(
+					buttonVariants({ variant: "outline", size: "sm" }),
+					"max-w-40 min-w-28 justify-between gap-2 rounded-2xl font-normal",
+				)}
+				disabled={displayPending || monitors.length === 0}
+				aria-label="Display"
+			>
+				<span class="truncate">{selectedLabel}</span>
+				<ChevronDownIcon data-icon="inline-end" class="opacity-50" />
+			</Popover.Trigger>
+			<Popover.Content
+				align="end"
+				class="w-44 gap-1 p-1 rounded-lg shadow-none"
+			>
+				<Popover.Title class="sr-only">Choose display</Popover.Title>
+				{#each monitors as monitor (optionValue(monitor) + monitor.label)}
+					{@const value = optionValue(monitor)}
+					{@const selected = value === overlayMonitor}
+					<Button
+						type="button"
+						variant="ghost"
+						size="sm"
+						class="w-full justify-start rounded-md"
+						disabled={displayPending}
+						aria-pressed={selected}
+						onclick={() => handleDisplaySelect(value)}
+					>
+						<span class="truncate">{monitor.label}</span>
+						{#if selected}
+							<CheckIcon data-icon="inline-end" class="ml-auto opacity-70" />
+						{/if}
+					</Button>
+				{/each}
+			</Popover.Content>
+		</Popover.Root>
+	</Field.Field>
+
 	<Field.Field orientation="horizontal">
 		<Field.Content>
 			<Field.Label for="sound-effects">Sound effects</Field.Label>
