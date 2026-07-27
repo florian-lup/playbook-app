@@ -4,37 +4,26 @@ import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import { load, type Store } from "@tauri-apps/plugin-store";
 
 /**
- * Last resort if `get_native_settings_defaults` is unreachable.
- * Keep in sync with `DEFAULT_*` in `src-tauri/src/settings.rs`.
- */
-const NATIVE_FALLBACK = {
-	alwaysOnTop: true,
-	launchHidden: false,
-	overlayVisibilityShortcut: "Control+Space",
-	overlayInteractiveShortcut: "Shift+Space",
-} as const;
-
-type NativeSettingsDefaults = {
-	alwaysOnTop: boolean;
-	launchHidden: boolean;
-	overlayVisibilityShortcut: string;
-	overlayInteractiveShortcut: string;
-};
-
-/**
- * Frontend-owned defaults (`soundEffects`, `autoLaunch`).
- * Always-on-top and overlay shortcut defaults live in Rust — use the loaders.
+ * Defaults for UI-owned settings (`soundEffects`, `autoLaunch`).
+ * `alwaysOnTop` / `launchHidden` are paint placeholders until Rust loaders
+ * resolve — keep those two in sync with `DEFAULT_*` in `src-tauri/src/settings.rs`.
+ * Native settings are read/written only via Rust commands (not the JS store).
+ *
+ * Model: missing store key → default; user change → persist override.
  */
 export const DEFAULT_SETTINGS: {
 	soundEffects: boolean;
 	autoLaunch: boolean;
+	alwaysOnTop: boolean;
+	launchHidden: boolean;
 } = {
 	soundEffects: false,
 	autoLaunch: true,
+	alwaysOnTop: true,
+	launchHidden: false,
 };
 
 let storePromise: Promise<Store> | null = null;
-let nativeDefaultsPromise: Promise<NativeSettingsDefaults> | null = null;
 
 function getStore(): Promise<Store> {
 	if (!storePromise) {
@@ -46,19 +35,6 @@ function getStore(): Promise<Store> {
 		);
 	}
 	return storePromise;
-}
-
-/** Cached Rust-owned defaults. Falls back to `NATIVE_FALLBACK` if invoke fails. */
-async function getNativeSettingsDefaults(): Promise<NativeSettingsDefaults> {
-	if (!nativeDefaultsPromise) {
-		nativeDefaultsPromise = invoke<NativeSettingsDefaults>(
-			"get_native_settings_defaults",
-		).catch(() => {
-			nativeDefaultsPromise = null;
-			return { ...NATIVE_FALLBACK };
-		});
-	}
-	return nativeDefaultsPromise;
 }
 
 export async function loadSoundEffects(): Promise<boolean> {
@@ -88,10 +64,10 @@ export async function loadAutoLaunch(): Promise<boolean> {
 		if (typeof stored !== "boolean") {
 			try {
 				await setAutoLaunch(DEFAULT_SETTINGS.autoLaunch);
-				return DEFAULT_SETTINGS.autoLaunch;
 			} catch {
-				return false;
+				// OS registration failed; still report the intended default.
 			}
+			return DEFAULT_SETTINGS.autoLaunch;
 		}
 
 		try {
@@ -115,19 +91,9 @@ export async function setAutoLaunch(value: boolean): Promise<void> {
 	await store.set("autoLaunch", value);
 }
 
-/** Stored value, else Rust default. Never throws. */
+/** Stored override, else Rust default. */
 export async function loadAlwaysOnTop(): Promise<boolean> {
-	try {
-		const store = await getStore();
-		const value = await store.get<boolean>("alwaysOnTop");
-		if (typeof value === "boolean") {
-			return value;
-		}
-	} catch {
-		// Prefer Rust default when the store is unavailable.
-	}
-
-	return (await getNativeSettingsDefaults()).alwaysOnTop;
+	return invoke<boolean>("get_always_on_top");
 }
 
 /** Apply always-on-top to the current window without rewriting the store. */
@@ -135,52 +101,24 @@ export async function applyAlwaysOnTop(value: boolean): Promise<void> {
 	await getCurrentWindow().setAlwaysOnTop(value);
 }
 
+/** Persist via Rust and apply to the overlay window. */
 export async function setAlwaysOnTop(value: boolean): Promise<void> {
-	await applyAlwaysOnTop(value);
-	const store = await getStore();
-	await store.set("alwaysOnTop", value);
+	await invoke("set_always_on_top", { value });
 }
 
-/** Stored value, else Rust default. Never throws. */
+/** Stored override, else Rust default. */
 export async function loadLaunchHidden(): Promise<boolean> {
-	try {
-		const store = await getStore();
-		const value = await store.get<boolean>("launchHidden");
-		if (typeof value === "boolean") {
-			return value;
-		}
-	} catch {
-		// Prefer Rust default when the store is unavailable.
-	}
-
-	return (await getNativeSettingsDefaults()).launchHidden;
+	return invoke<boolean>("get_launch_hidden");
 }
 
-/** Persist only — takes effect on the next cold launch of the overlay. */
+/** Persist via Rust — takes effect on the next cold launch of the overlay. */
 export async function setLaunchHidden(value: boolean): Promise<void> {
-	const store = await getStore();
-	await store.set("launchHidden", value);
+	await invoke("set_launch_hidden", { value });
 }
 
-type StoredShortcuts = {
-	overlayVisibility?: unknown;
-	overlayInteractive?: unknown;
-};
-
-/** Stored value, else Rust default. Never throws. */
+/** Stored override, else Rust default. */
 export async function loadOverlayVisibilityShortcut(): Promise<string> {
-	try {
-		const store = await getStore();
-		const shortcuts = await store.get<StoredShortcuts>("shortcuts");
-		const nested = shortcuts?.overlayVisibility;
-		if (typeof nested === "string" && nested.length > 0) {
-			return nested;
-		}
-	} catch {
-		// Prefer Rust default when the store is unavailable.
-	}
-
-	return (await getNativeSettingsDefaults()).overlayVisibilityShortcut;
+	return invoke<string>("get_overlay_visibility_shortcut");
 }
 
 /** Remap the always-on show/hide shortcut via Rust (re-registers globally). */
@@ -190,20 +128,9 @@ export async function setOverlayVisibilityShortcut(
 	return invoke<string>("set_overlay_visibility_shortcut", { shortcut });
 }
 
-/** Stored value, else Rust default. Never throws. */
+/** Stored override, else Rust default. */
 export async function loadOverlayInteractiveShortcut(): Promise<string> {
-	try {
-		const store = await getStore();
-		const shortcuts = await store.get<StoredShortcuts>("shortcuts");
-		const nested = shortcuts?.overlayInteractive;
-		if (typeof nested === "string" && nested.length > 0) {
-			return nested;
-		}
-	} catch {
-		// Prefer Rust default when the store is unavailable.
-	}
-
-	return (await getNativeSettingsDefaults()).overlayInteractiveShortcut;
+	return invoke<string>("get_overlay_interactive_shortcut");
 }
 
 /** Remap the interactive-mode shortcut via Rust (re-registers globally). */
@@ -214,9 +141,30 @@ export async function setOverlayInteractiveShortcut(
 }
 
 /**
+ * Map a `KeyboardEvent.code` / accelerator token to a short key name.
+ * `KeyM` → `M`, `Digit1` → `1` (global-hotkey accepts these aliases).
+ */
+function codeToAcceleratorKey(code: string): string {
+	if (/^Key[A-Z]$/.test(code)) {
+		return code.slice(3);
+	}
+	if (/^Digit[0-9]$/.test(code)) {
+		return code.slice(5);
+	}
+	return code;
+}
+
+/** Pretty-print an accelerator for the UI (`Control+KeyM` → `Control+M`). */
+export function formatAcceleratorForDisplay(accelerator: string): string {
+	return accelerator
+		.split("+")
+		.map((part) => codeToAcceleratorKey(part))
+		.join("+");
+}
+
+/**
  * Convert a keyboard event into a Tauri / global-hotkey accelerator string.
- * Uses `event.code` (`KeyD`, `Digit1`, `Space`) — that matches `global-hotkey`'s
- * `Code` names (aliases like `D` / `1` also work).
+ * Uses short key aliases (`M`, `1`, `Space`) that global-hotkey accepts.
  */
 export function keyboardEventToAccelerator(
 	event: KeyboardEvent,
@@ -240,5 +188,5 @@ export function keyboardEventToAccelerator(
 
 	if (modifiers.length === 0) return null;
 
-	return [...modifiers, event.code].join("+");
+	return [...modifiers, codeToAcceleratorKey(event.code)].join("+");
 }

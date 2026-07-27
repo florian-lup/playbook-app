@@ -1,32 +1,26 @@
 <script lang="ts">
-	import { onMount } from "svelte";
 	import { Button } from "$lib/components/ui/button/index.js";
 	import * as Field from "$lib/components/ui/field/index.js";
 	import {
+		formatAcceleratorForDisplay,
 		keyboardEventToAccelerator,
-		loadOverlayInteractiveShortcut,
-		loadOverlayVisibilityShortcut,
 		setOverlayInteractiveShortcut,
 		setOverlayVisibilityShortcut,
 	} from "$lib/settings/store";
 
 	type ShortcutId = "visibility" | "interactive";
 
-	let overlayVisibilityShortcut = $state("");
-	let overlayInteractiveShortcut = $state("");
+	let {
+		overlayVisibilityShortcut = $bindable(""),
+		overlayInteractiveShortcut = $bindable(""),
+	}: {
+		overlayVisibilityShortcut?: string;
+		overlayInteractiveShortcut?: string;
+	} = $props();
+
 	let recording = $state<ShortcutId | null>(null);
 	let pending = $state(false);
 	let error = $state<string | null>(null);
-
-	onMount(() => {
-		void Promise.all([
-			loadOverlayVisibilityShortcut(),
-			loadOverlayInteractiveShortcut(),
-		]).then(([visibility, interactive]) => {
-			overlayVisibilityShortcut = visibility;
-			overlayInteractiveShortcut = interactive;
-		});
-	});
 
 	function startRecording(id: ShortcutId) {
 		error = null;
@@ -86,9 +80,11 @@
 
 	function displayValue(id: ShortcutId): string {
 		if (recording === id) return "Press a shortcut…";
-		return id === "visibility"
-			? overlayVisibilityShortcut
-			: overlayInteractiveShortcut;
+		const accelerator =
+			id === "visibility"
+				? overlayVisibilityShortcut
+				: overlayInteractiveShortcut;
+		return formatAcceleratorForDisplay(accelerator);
 	}
 </script>
 

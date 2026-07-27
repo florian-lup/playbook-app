@@ -1,4 +1,29 @@
 [[permission]]
-identifier = "allow-get-native-settings-defaults"
-description = "Allows reading Rust-owned defaults for always-on-top and overlay visibility shortcut"
-commands.allow = ["get_native_settings_defaults"]
+identifier = "allow-get-always-on-top"
+description = "Allows reading the always-on-top setting (stored override or default)"
+commands.allow = ["get_always_on_top"]
+
+[[permission]]
+identifier = "allow-set-always-on-top"
+description = "Allows persisting always-on-top and applying it to the overlay window"
+commands.allow = ["set_always_on_top"]
+
+[[permission]]
+identifier = "allow-get-launch-hidden"
+description = "Allows reading the launch-hidden setting (stored override or default)"
+commands.allow = ["get_launch_hidden"]
+
+[[permission]]
+identifier = "allow-set-launch-hidden"
+description = "Allows persisting the launch-hidden setting"
+commands.allow = ["set_launch_hidden"]
+
+[[permission]]
+identifier = "allow-get-overlay-visibility-shortcut"
+description = "Allows reading the overlay show/hide shortcut (stored override or default)"
+commands.allow = ["get_overlay_visibility_shortcut"]
+
+[[permission]]
+identifier = "allow-get-overlay-interactive-shortcut"
+description = "Allows reading the overlay interactive-mode shortcut (stored override or default)"
+commands.allow = ["get_overlay_interactive_shortcut"]

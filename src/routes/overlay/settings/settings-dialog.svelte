@@ -43,16 +43,19 @@
 	];
 
 	let {
-		soundEffects = $bindable(false),
+		soundEffects = $bindable(DEFAULT_SETTINGS.soundEffects),
 		autoLaunch = $bindable(DEFAULT_SETTINGS.autoLaunch),
-		// Parent always binds loaded values; these are unbound fallbacks only.
-		alwaysOnTop = $bindable(true),
-		launchHidden = $bindable(false),
+		alwaysOnTop = $bindable(DEFAULT_SETTINGS.alwaysOnTop),
+		launchHidden = $bindable(DEFAULT_SETTINGS.launchHidden),
+		overlayVisibilityShortcut = $bindable(""),
+		overlayInteractiveShortcut = $bindable(""),
 	}: {
 		soundEffects?: boolean;
 		autoLaunch?: boolean;
 		alwaysOnTop?: boolean;
 		launchHidden?: boolean;
+		overlayVisibilityShortcut?: string;
+		overlayInteractiveShortcut?: string;
 	} = $props();
 
 	let open = $state(false);
@@ -140,7 +143,10 @@
 					bind:autoLaunch
 				/>
 			{:else if activeSection === "shortcuts"}
-				<ShortcutsSettings />
+				<ShortcutsSettings
+					bind:overlayVisibilityShortcut
+					bind:overlayInteractiveShortcut
+				/>
 			{/if}
 		{/if}
 	</Dialog.Content>

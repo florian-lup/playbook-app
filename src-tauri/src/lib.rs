@@ -11,7 +11,10 @@ use auth::{
 };
 use focus::{enable_overlay_focus, release_overlay_focus};
 use game::get_detected_game;
-use settings::get_native_settings_defaults;
+use settings::{
+    get_always_on_top, get_launch_hidden, get_overlay_interactive_shortcut,
+    get_overlay_visibility_shortcut, set_always_on_top, set_launch_hidden,
+};
 use shortcuts::{set_overlay_interactive_shortcut, set_overlay_visibility_shortcut};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -39,7 +42,12 @@ pub fn run() {
             show_auth,
             show_overlay,
             get_detected_game,
-            get_native_settings_defaults,
+            get_always_on_top,
+            set_always_on_top,
+            get_launch_hidden,
+            set_launch_hidden,
+            get_overlay_visibility_shortcut,
+            get_overlay_interactive_shortcut,
             set_overlay_visibility_shortcut,
             set_overlay_interactive_shortcut,
             enable_overlay_focus,

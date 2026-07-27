@@ -11,6 +11,8 @@
 		loadAlwaysOnTop,
 		loadAutoLaunch,
 		loadLaunchHidden,
+		loadOverlayInteractiveShortcut,
+		loadOverlayVisibilityShortcut,
 		loadSoundEffects,
 	} from "$lib/settings/store";
 	import ChatInput from "./chat/chat-input.svelte";
@@ -29,9 +31,10 @@
 	let messages = $state<ChatMessage[]>([]);
 	let soundEffects = $state(DEFAULT_SETTINGS.soundEffects);
 	let autoLaunch = $state(DEFAULT_SETTINGS.autoLaunch);
-	// Paint placeholders — overwritten by Rust-owned loaders.
-	let alwaysOnTop = $state(true);
-	let launchHidden = $state(false);
+	let alwaysOnTop = $state(DEFAULT_SETTINGS.alwaysOnTop);
+	let launchHidden = $state(DEFAULT_SETTINGS.launchHidden);
+	let overlayVisibilityShortcut = $state("");
+	let overlayInteractiveShortcut = $state("");
 	let replyGeneration = 0;
 
 	onMount(() => {
@@ -42,17 +45,23 @@
 				loadedAutoLaunch,
 				loadedAlwaysOnTop,
 				loadedLaunchHidden,
+				loadedVisibilityShortcut,
+				loadedInteractiveShortcut,
 			] = await Promise.all([
 				ensureValidSession(),
 				loadSoundEffects(),
 				loadAutoLaunch(),
 				loadAlwaysOnTop(),
 				loadLaunchHidden(),
+				loadOverlayVisibilityShortcut(),
+				loadOverlayInteractiveShortcut(),
 			]);
 			soundEffects = loadedSoundEffects;
 			autoLaunch = loadedAutoLaunch;
 			alwaysOnTop = loadedAlwaysOnTop;
 			launchHidden = loadedLaunchHidden;
+			overlayVisibilityShortcut = loadedVisibilityShortcut;
+			overlayInteractiveShortcut = loadedInteractiveShortcut;
 			// Keep window flag in sync even if the overlay was created earlier
 			// with a stale always-on-top value.
 			try {
@@ -153,6 +162,8 @@
 					bind:autoLaunch
 					bind:alwaysOnTop
 					bind:launchHidden
+					bind:overlayVisibilityShortcut
+					bind:overlayInteractiveShortcut
 				/>
 				<SessionMenu onerror={(message) => (error = message)} />
 				<div

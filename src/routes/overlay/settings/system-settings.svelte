@@ -11,10 +11,9 @@
 	} from "$lib/settings/store";
 
 	let {
-		soundEffects = $bindable(false),
-		// Parent always binds loaded values; these are unbound fallbacks only.
-		alwaysOnTop = $bindable(true),
-		launchHidden = $bindable(false),
+		soundEffects = $bindable(DEFAULT_SETTINGS.soundEffects),
+		alwaysOnTop = $bindable(DEFAULT_SETTINGS.alwaysOnTop),
+		launchHidden = $bindable(DEFAULT_SETTINGS.launchHidden),
 		autoLaunch = $bindable(DEFAULT_SETTINGS.autoLaunch),
 	}: {
 		soundEffects?: boolean;
