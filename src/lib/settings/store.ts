@@ -3,8 +3,11 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import { load, type Store } from "@tauri-apps/plugin-store";
 
+/** UI theme — light/dark only (no OS system preference). */
+export type Theme = "light" | "dark";
+
 /**
- * Defaults for UI-owned settings (`soundEffects`, `autoLaunch`).
+ * Defaults for UI-owned settings (`soundEffects`, `autoLaunch`, `theme`).
  * `alwaysOnTop` / `launchHidden` / `hardwareAcceleration` are paint placeholders
  * until Rust loaders resolve — keep those in sync with `DEFAULT_*` in
  * `src-tauri/src/settings.rs`.
@@ -18,12 +21,14 @@ export const DEFAULT_SETTINGS: {
 	alwaysOnTop: boolean;
 	launchHidden: boolean;
 	hardwareAcceleration: boolean;
+	theme: Theme;
 } = {
 	soundEffects: false,
 	autoLaunch: true,
 	alwaysOnTop: true,
 	launchHidden: false,
 	hardwareAcceleration: true,
+	theme: "dark",
 };
 
 let storePromise: Promise<Store> | null = null;
@@ -53,6 +58,28 @@ export async function loadSoundEffects(): Promise<boolean> {
 export async function saveSoundEffects(value: boolean): Promise<void> {
 	const store = await getStore();
 	await store.set("soundEffects", value);
+}
+
+/** Toggle the `.dark` class on `<html>` (matches `app.css` / shadcn). */
+export function applyTheme(theme: Theme): void {
+	document.documentElement.classList.toggle("dark", theme === "dark");
+}
+
+export async function loadTheme(): Promise<Theme> {
+	try {
+		const store = await getStore();
+		const value = await store.get<string>("theme");
+		return value === "light" || value === "dark"
+			? value
+			: DEFAULT_SETTINGS.theme;
+	} catch {
+		return DEFAULT_SETTINGS.theme;
+	}
+}
+
+export async function saveTheme(value: Theme): Promise<void> {
+	const store = await getStore();
+	await store.set("theme", value);
 }
 
 /**

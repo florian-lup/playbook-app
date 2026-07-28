@@ -64,8 +64,6 @@
 
 	let open = $state(false);
 	let activeSection = $state<SettingsSection | null>(null);
-	let opacity = $state(70);
-	let theme = $state("system");
 
 	const activeSectionMeta = $derived(
 		sections.find((section) => section.id === activeSection) ?? null,
@@ -140,7 +138,7 @@
 			</Dialog.Header>
 
 			{#if activeSection === "appearance"}
-				<AppearanceSettings bind:opacity bind:theme />
+				<AppearanceSettings />
 			{:else if activeSection === "system"}
 				<SystemSettings
 					bind:soundEffects
