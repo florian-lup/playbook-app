@@ -7,47 +7,47 @@
 		DEFAULT_SETTINGS,
 		OVERLAY_OPACITY_MAX,
 		OVERLAY_OPACITY_MIN,
+		applyMode,
 		applyOverlayOpacity,
-		applyTheme,
+		loadMode,
 		loadOverlayOpacity,
-		loadTheme,
+		saveMode,
 		saveOverlayOpacity,
-		saveTheme,
-		type Theme,
+		type Mode,
 	} from "$lib/settings/store";
 
 	let opacity = $state(DEFAULT_SETTINGS.overlayOpacity);
-	let theme = $state<Theme>(DEFAULT_SETTINGS.theme);
-	let themePending = $state(false);
+	let mode = $state<Mode>(DEFAULT_SETTINGS.mode);
+	let modePending = $state(false);
 
 	onMount(() => {
 		void (async () => {
-			const [loadedTheme, loadedOpacity] = await Promise.all([
-				loadTheme(),
+			const [loadedMode, loadedOpacity] = await Promise.all([
+				loadMode(),
 				loadOverlayOpacity(),
 			]);
-			theme = loadedTheme;
+			mode = loadedMode;
 			opacity = loadedOpacity;
-			applyTheme(theme);
+			applyMode(mode);
 			applyOverlayOpacity(opacity);
 		})();
 	});
 
-	async function handleThemeChange(value: string | undefined) {
+	async function handleModeChange(value: string | undefined) {
 		if (value !== "light" && value !== "dark") return;
-		if (themePending || value === theme) return;
+		if (modePending || value === mode) return;
 
-		const previous = theme;
-		theme = value;
-		applyTheme(value);
-		themePending = true;
+		const previous = mode;
+		mode = value;
+		applyMode(value);
+		modePending = true;
 		try {
-			await saveTheme(value);
+			await saveMode(value);
 		} catch {
-			theme = previous;
-			applyTheme(previous);
+			mode = previous;
+			applyMode(previous);
 		} finally {
-			themePending = false;
+			modePending = false;
 		}
 	}
 
@@ -78,13 +78,13 @@
 	</Field.Field>
 
 	<Field.Field>
-		<Field.Label>Theme</Field.Label>
+		<Field.Label>Mode</Field.Label>
 		<ToggleGroup.Root
 			type="single"
 			variant="outline"
 			size="sm"
-			value={theme}
-			onValueChange={handleThemeChange}
+			value={mode}
+			onValueChange={handleModeChange}
 		>
 			<ToggleGroup.Item value="light">Light</ToggleGroup.Item>
 			<ToggleGroup.Item value="dark">Dark</ToggleGroup.Item>

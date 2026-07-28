@@ -25,7 +25,7 @@
 		{
 			id: "appearance",
 			label: "Appearance",
-			description: "Theme and opacity",
+			description: "Mode and opacity",
 			icon: PaletteIcon,
 		},
 		{

@@ -2,10 +2,10 @@
 	import { onDestroy, onMount } from "svelte";
 	import { startAuthListener } from "$lib/auth/session";
 	import {
+		applyMode,
 		applyOverlayOpacity,
-		applyTheme,
+		loadMode,
 		loadOverlayOpacity,
-		loadTheme,
 	} from "$lib/settings/store";
 	import "../app.css";
 
@@ -16,11 +16,11 @@
 
 	onMount(() => {
 		void (async () => {
-			const [theme, overlayOpacity] = await Promise.all([
-				loadTheme(),
+			const [mode, overlayOpacity] = await Promise.all([
+				loadMode(),
 				loadOverlayOpacity(),
 			]);
-			applyTheme(theme);
+			applyMode(mode);
 			applyOverlayOpacity(overlayOpacity);
 		})();
 	});

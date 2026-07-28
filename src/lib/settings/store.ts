@@ -3,15 +3,15 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import { load, type Store } from "@tauri-apps/plugin-store";
 
-/** UI theme — light/dark only (no OS system preference). */
-export type Theme = "light" | "dark";
+/** Light/dark appearance mode (no OS system preference). Color palettes can be a separate "theme" later. */
+export type Mode = "light" | "dark";
 
 /** Overlay panel background opacity percent (slider range 20–100). */
 export const OVERLAY_OPACITY_MIN = 20;
 export const OVERLAY_OPACITY_MAX = 100;
 
 /**
- * Defaults for UI-owned settings (`soundEffects`, `autoLaunch`, `theme`, `overlayOpacity`).
+ * Defaults for UI-owned settings (`soundEffects`, `autoLaunch`, `mode`, `overlayOpacity`).
  * `alwaysOnTop` / `launchHidden` / `hardwareAcceleration` are paint placeholders
  * until Rust loaders resolve — keep those in sync with `DEFAULT_*` in
  * `src-tauri/src/settings.rs`.
@@ -25,7 +25,7 @@ export const DEFAULT_SETTINGS: {
 	alwaysOnTop: boolean;
 	launchHidden: boolean;
 	hardwareAcceleration: boolean;
-	theme: Theme;
+	mode: Mode;
 	overlayOpacity: number;
 } = {
 	soundEffects: false,
@@ -33,7 +33,7 @@ export const DEFAULT_SETTINGS: {
 	alwaysOnTop: true,
 	launchHidden: false,
 	hardwareAcceleration: true,
-	theme: "dark",
+	mode: "dark",
 	overlayOpacity: 50,
 };
 
@@ -74,26 +74,39 @@ export async function saveSoundEffects(value: boolean): Promise<void> {
 	await store.set("soundEffects", value);
 }
 
-/** Toggle the `.dark` class on `<html>` (matches `app.css` / shadcn). */
-export function applyTheme(theme: Theme): void {
-	document.documentElement.classList.toggle("dark", theme === "dark");
+function parseMode(value: unknown): Mode | null {
+	return value === "light" || value === "dark" ? value : null;
 }
 
-export async function loadTheme(): Promise<Theme> {
+/** Toggle the `.dark` class on `<html>` (matches `app.css` / shadcn). */
+export function applyMode(mode: Mode): void {
+	document.documentElement.classList.toggle("dark", mode === "dark");
+}
+
+export async function loadMode(): Promise<Mode> {
 	try {
 		const store = await getStore();
-		const value = await store.get<string>("theme");
-		return value === "light" || value === "dark"
-			? value
-			: DEFAULT_SETTINGS.theme;
+		const value = await store.get<string>("mode");
+		const parsed = parseMode(value);
+		if (parsed) return parsed;
+
+		// Migrate the short-lived `theme` key from the first light/dark setting.
+		const legacy = parseMode(await store.get<string>("theme"));
+		if (legacy) {
+			await store.set("mode", legacy);
+			await store.delete("theme");
+			return legacy;
+		}
+
+		return DEFAULT_SETTINGS.mode;
 	} catch {
-		return DEFAULT_SETTINGS.theme;
+		return DEFAULT_SETTINGS.mode;
 	}
 }
 
-export async function saveTheme(value: Theme): Promise<void> {
+export async function saveMode(value: Mode): Promise<void> {
 	const store = await getStore();
-	await store.set("theme", value);
+	await store.set("mode", value);
 }
 
 /** Set `--overlay-opacity` on `<html>` (percent, consumed by `.overlay-panel`). */
