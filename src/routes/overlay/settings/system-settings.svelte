@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { onMount } from "svelte";
 	import CheckIcon from "@lucide/svelte/icons/check";
 	import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
 	import { Button, buttonVariants } from "$lib/components/ui/button/index.js";
@@ -9,8 +8,6 @@
 	import { applyOptimisticToggle } from "$lib/settings/optimistic-toggle";
 	import {
 		DEFAULT_SETTINGS,
-		listMonitors,
-		loadOverlayMonitor,
 		saveSoundEffects,
 		setAlwaysOnTop,
 		setAutoLaunch,
@@ -28,6 +25,8 @@
 		hardwareAcceleration = $bindable(DEFAULT_SETTINGS.hardwareAcceleration),
 		appliedHardwareAcceleration = DEFAULT_SETTINGS.hardwareAcceleration,
 		autoLaunch = $bindable(DEFAULT_SETTINGS.autoLaunch),
+		monitors = [],
+		overlayMonitor = $bindable(""),
 	}: {
 		soundEffects?: boolean;
 		alwaysOnTop?: boolean;
@@ -35,6 +34,8 @@
 		hardwareAcceleration?: boolean;
 		appliedHardwareAcceleration?: boolean;
 		autoLaunch?: boolean;
+		monitors?: MonitorInfo[];
+		overlayMonitor?: string;
 	} = $props();
 
 	let soundEffectsPending = $state(false);
@@ -44,29 +45,11 @@
 	let autoLaunchPending = $state(false);
 	let displayPending = $state(false);
 	let displayOpen = $state(false);
-	let monitors = $state<MonitorInfo[]>([]);
-	let overlayMonitor = $state("");
 
 	const selectedLabel = $derived(
 		monitors.find((monitor) => optionValue(monitor) === overlayMonitor)
 			?.label ?? "Primary",
 	);
-
-	onMount(() => {
-		void (async () => {
-			try {
-				const [listed, selected] = await Promise.all([
-					listMonitors(),
-					loadOverlayMonitor(),
-				]);
-				monitors = listed;
-				overlayMonitor = selected ?? "";
-			} catch {
-				monitors = [];
-				overlayMonitor = "";
-			}
-		})();
-	});
 
 	function handleSoundEffectsChange(checked: boolean) {
 		return applyOptimisticToggle({

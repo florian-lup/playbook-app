@@ -3,15 +3,19 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import { load, type Store } from "@tauri-apps/plugin-store";
 
-/** Light/dark appearance mode (no OS system preference). Color palettes can be a separate "theme" later. */
+/** Light/dark appearance mode (no OS system preference). */
 export type Mode = "light" | "dark";
+
+/** Color palette — independent of light/dark mode. */
+export const THEMES = ["neutral", "cyan", "emerald", "amber", "rose"] as const;
+export type Theme = (typeof THEMES)[number];
 
 /** Overlay panel background opacity percent (slider range 20–100). */
 export const OVERLAY_OPACITY_MIN = 20;
 export const OVERLAY_OPACITY_MAX = 100;
 
 /**
- * Defaults for UI-owned settings (`soundEffects`, `autoLaunch`, `mode`, `overlayOpacity`).
+ * Defaults for UI-owned settings (`soundEffects`, `autoLaunch`, `mode`, `theme`, `overlayOpacity`).
  * `alwaysOnTop` / `launchHidden` / `hardwareAcceleration` are paint placeholders
  * until Rust loaders resolve — keep those in sync with `DEFAULT_*` in
  * `src-tauri/src/settings.rs`.
@@ -26,6 +30,7 @@ export const DEFAULT_SETTINGS: {
 	launchHidden: boolean;
 	hardwareAcceleration: boolean;
 	mode: Mode;
+	theme: Theme;
 	overlayOpacity: number;
 } = {
 	soundEffects: false,
@@ -34,6 +39,7 @@ export const DEFAULT_SETTINGS: {
 	launchHidden: false,
 	hardwareAcceleration: true,
 	mode: "dark",
+	theme: "neutral",
 	overlayOpacity: 50,
 };
 
@@ -87,18 +93,7 @@ export async function loadMode(): Promise<Mode> {
 	try {
 		const store = await getStore();
 		const value = await store.get<string>("mode");
-		const parsed = parseMode(value);
-		if (parsed) return parsed;
-
-		// Migrate the short-lived `theme` key from the first light/dark setting.
-		const legacy = parseMode(await store.get<string>("theme"));
-		if (legacy) {
-			await store.set("mode", legacy);
-			await store.delete("theme");
-			return legacy;
-		}
-
-		return DEFAULT_SETTINGS.mode;
+		return parseMode(value) ?? DEFAULT_SETTINGS.mode;
 	} catch {
 		return DEFAULT_SETTINGS.mode;
 	}
@@ -107,6 +102,33 @@ export async function loadMode(): Promise<Mode> {
 export async function saveMode(value: Mode): Promise<void> {
 	const store = await getStore();
 	await store.set("mode", value);
+}
+
+function parseTheme(value: unknown): Theme | null {
+	return typeof value === "string" &&
+		(THEMES as readonly string[]).includes(value)
+		? (value as Theme)
+		: null;
+}
+
+/** Set `data-theme` on `<html>` (matches palette blocks in `app.css`). */
+export function applyTheme(theme: Theme): void {
+	document.documentElement.dataset.theme = theme;
+}
+
+export async function loadTheme(): Promise<Theme> {
+	try {
+		const store = await getStore();
+		const value = await store.get<string>("theme");
+		return parseTheme(value) ?? DEFAULT_SETTINGS.theme;
+	} catch {
+		return DEFAULT_SETTINGS.theme;
+	}
+}
+
+export async function saveTheme(value: Theme): Promise<void> {
+	const store = await getStore();
+	await store.set("theme", value);
 }
 
 /** Set `--overlay-opacity` on `<html>` (percent, consumed by `.overlay-panel`). */

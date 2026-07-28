@@ -8,7 +8,12 @@
 	import type { Component } from "svelte";
 	import { Button, buttonVariants } from "$lib/components/ui/button/index.js";
 	import * as Dialog from "$lib/components/ui/dialog/index.js";
-	import { DEFAULT_SETTINGS } from "$lib/settings/store";
+	import {
+		DEFAULT_SETTINGS,
+		type Mode,
+		type MonitorInfo,
+		type Theme,
+	} from "$lib/settings/store";
 	import { cn } from "$lib/utils.js";
 	import AppearanceSettings from "./appearance-settings.svelte";
 	import ShortcutsSettings from "./shortcuts-settings.svelte";
@@ -25,7 +30,7 @@
 		{
 			id: "appearance",
 			label: "Appearance",
-			description: "Mode and opacity",
+			description: "Themes, mode, and opacity",
 			icon: PaletteIcon,
 		},
 		{
@@ -51,6 +56,11 @@
 		appliedHardwareAcceleration = DEFAULT_SETTINGS.hardwareAcceleration,
 		overlayVisibilityShortcut = $bindable(""),
 		overlayInteractiveShortcut = $bindable(""),
+		mode = $bindable<Mode>(DEFAULT_SETTINGS.mode),
+		theme = $bindable<Theme>(DEFAULT_SETTINGS.theme),
+		overlayOpacity = $bindable(DEFAULT_SETTINGS.overlayOpacity),
+		monitors = [],
+		overlayMonitor = $bindable(""),
 	}: {
 		soundEffects?: boolean;
 		autoLaunch?: boolean;
@@ -60,6 +70,11 @@
 		appliedHardwareAcceleration?: boolean;
 		overlayVisibilityShortcut?: string;
 		overlayInteractiveShortcut?: string;
+		mode?: Mode;
+		theme?: Theme;
+		overlayOpacity?: number;
+		monitors?: MonitorInfo[];
+		overlayMonitor?: string;
 	} = $props();
 
 	let open = $state(false);
@@ -138,7 +153,7 @@
 			</Dialog.Header>
 
 			{#if activeSection === "appearance"}
-				<AppearanceSettings />
+				<AppearanceSettings bind:mode bind:theme bind:overlayOpacity />
 			{:else if activeSection === "system"}
 				<SystemSettings
 					bind:soundEffects
@@ -147,6 +162,8 @@
 					bind:hardwareAcceleration
 					{appliedHardwareAcceleration}
 					bind:autoLaunch
+					{monitors}
+					bind:overlayMonitor
 				/>
 			{:else if activeSection === "shortcuts"}
 				<ShortcutsSettings

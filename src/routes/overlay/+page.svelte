@@ -8,13 +8,21 @@
 	import {
 		DEFAULT_SETTINGS,
 		applyAlwaysOnTop,
+		listMonitors,
 		loadAlwaysOnTop,
 		loadAutoLaunch,
 		loadHardwareAcceleration,
 		loadLaunchHidden,
+		loadMode,
 		loadOverlayInteractiveShortcut,
+		loadOverlayMonitor,
+		loadOverlayOpacity,
 		loadOverlayVisibilityShortcut,
 		loadSoundEffects,
+		loadTheme,
+		type Mode,
+		type MonitorInfo,
+		type Theme,
 	} from "$lib/settings/store";
 	import ChatInput from "./chat/chat-input.svelte";
 	import ChatMessages, { type ChatMessage } from "./chat/chat-messages.svelte";
@@ -39,6 +47,11 @@
 	let appliedHardwareAcceleration = $state(DEFAULT_SETTINGS.hardwareAcceleration);
 	let overlayVisibilityShortcut = $state("");
 	let overlayInteractiveShortcut = $state("");
+	let mode = $state<Mode>(DEFAULT_SETTINGS.mode);
+	let theme = $state<Theme>(DEFAULT_SETTINGS.theme);
+	let overlayOpacity = $state(DEFAULT_SETTINGS.overlayOpacity);
+	let monitors = $state<MonitorInfo[]>([]);
+	let overlayMonitor = $state("");
 	let replyGeneration = 0;
 
 	onMount(() => {
@@ -52,6 +65,11 @@
 				loadedHardwareAcceleration,
 				loadedVisibilityShortcut,
 				loadedInteractiveShortcut,
+				loadedMode,
+				loadedTheme,
+				loadedOverlayOpacity,
+				listedMonitors,
+				selectedMonitor,
 			] = await Promise.all([
 				ensureValidSession(),
 				loadSoundEffects(),
@@ -61,6 +79,11 @@
 				loadHardwareAcceleration(),
 				loadOverlayVisibilityShortcut(),
 				loadOverlayInteractiveShortcut(),
+				loadMode(),
+				loadTheme(),
+				loadOverlayOpacity(),
+				listMonitors().catch(() => [] as MonitorInfo[]),
+				loadOverlayMonitor().catch(() => null),
 			]);
 			soundEffects = loadedSoundEffects;
 			autoLaunch = loadedAutoLaunch;
@@ -70,6 +93,11 @@
 			appliedHardwareAcceleration = loadedHardwareAcceleration;
 			overlayVisibilityShortcut = loadedVisibilityShortcut;
 			overlayInteractiveShortcut = loadedInteractiveShortcut;
+			mode = loadedMode;
+			theme = loadedTheme;
+			overlayOpacity = loadedOverlayOpacity;
+			monitors = listedMonitors;
+			overlayMonitor = selectedMonitor ?? "";
 			// Keep window flag in sync even if the overlay was created earlier
 			// with a stale always-on-top value.
 			try {
@@ -174,6 +202,11 @@
 					{appliedHardwareAcceleration}
 					bind:overlayVisibilityShortcut
 					bind:overlayInteractiveShortcut
+					bind:mode
+					bind:theme
+					bind:overlayOpacity
+					{monitors}
+					bind:overlayMonitor
 				/>
 				<SessionMenu onerror={(message) => (error = message)} />
 				<div

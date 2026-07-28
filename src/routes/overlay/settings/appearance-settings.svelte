@@ -1,48 +1,46 @@
 <script lang="ts">
-	import { onMount } from "svelte";
 	import * as Field from "$lib/components/ui/field/index.js";
 	import { Slider } from "$lib/components/ui/slider/index.js";
+	import { Switch } from "$lib/components/ui/switch/index.js";
 	import * as ToggleGroup from "$lib/components/ui/toggle-group/index.js";
 	import {
 		DEFAULT_SETTINGS,
 		OVERLAY_OPACITY_MAX,
 		OVERLAY_OPACITY_MIN,
+		THEMES,
 		applyMode,
 		applyOverlayOpacity,
-		loadMode,
-		loadOverlayOpacity,
+		applyTheme,
 		saveMode,
 		saveOverlayOpacity,
+		saveTheme,
 		type Mode,
+		type Theme,
 	} from "$lib/settings/store";
 
-	let opacity = $state(DEFAULT_SETTINGS.overlayOpacity);
-	let mode = $state<Mode>(DEFAULT_SETTINGS.mode);
+	let {
+		mode = $bindable<Mode>(DEFAULT_SETTINGS.mode),
+		theme = $bindable<Theme>(DEFAULT_SETTINGS.theme),
+		overlayOpacity = $bindable(DEFAULT_SETTINGS.overlayOpacity),
+	}: {
+		mode?: Mode;
+		theme?: Theme;
+		overlayOpacity?: number;
+	} = $props();
+
 	let modePending = $state(false);
+	let themePending = $state(false);
 
-	onMount(() => {
-		void (async () => {
-			const [loadedMode, loadedOpacity] = await Promise.all([
-				loadMode(),
-				loadOverlayOpacity(),
-			]);
-			mode = loadedMode;
-			opacity = loadedOpacity;
-			applyMode(mode);
-			applyOverlayOpacity(opacity);
-		})();
-	});
-
-	async function handleModeChange(value: string | undefined) {
-		if (value !== "light" && value !== "dark") return;
-		if (modePending || value === mode) return;
+	async function handleModeChange(checked: boolean) {
+		const next: Mode = checked ? "dark" : "light";
+		if (modePending || next === mode) return;
 
 		const previous = mode;
-		mode = value;
-		applyMode(value);
+		mode = next;
+		applyMode(next);
 		modePending = true;
 		try {
-			await saveMode(value);
+			await saveMode(next);
 		} catch {
 			mode = previous;
 			applyMode(previous);
@@ -51,8 +49,33 @@
 		}
 	}
 
+	async function handleThemeChange(value: string | undefined) {
+		if (
+			!value ||
+			!(THEMES as readonly string[]).includes(value) ||
+			themePending ||
+			value === theme
+		) {
+			return;
+		}
+		const next = value as Theme;
+
+		const previous = theme;
+		theme = next;
+		applyTheme(next);
+		themePending = true;
+		try {
+			await saveTheme(next);
+		} catch {
+			theme = previous;
+			applyTheme(previous);
+		} finally {
+			themePending = false;
+		}
+	}
+
 	function handleOpacityChange(value: number) {
-		opacity = value;
+		overlayOpacity = value;
 		applyOverlayOpacity(value);
 		void saveOverlayOpacity(value).catch(() => {
 			// Persist failed; keep the live preview the user already sees.
@@ -63,11 +86,11 @@
 <Field.Group>
 	<Field.Field>
 		<Field.Label for="opacity">Overlay opacity</Field.Label>
-		<Field.Description>{opacity}%</Field.Description>
+		<Field.Description>{overlayOpacity}%</Field.Description>
 		<Slider
 			id="opacity"
 			type="single"
-			value={opacity}
+			value={overlayOpacity}
 			min={OVERLAY_OPACITY_MIN}
 			max={OVERLAY_OPACITY_MAX}
 			step={1}
@@ -77,17 +100,33 @@
 		/>
 	</Field.Field>
 
+	<Field.Field orientation="horizontal">
+		<Field.Content>
+			<Field.Label for="dark-mode">Mode</Field.Label>
+			<Field.Description>Switch between light and dark mode</Field.Description>
+		</Field.Content>
+		<Switch
+			id="dark-mode"
+			checked={mode === "dark"}
+			disabled={modePending}
+			onCheckedChange={handleModeChange}
+		/>
+	</Field.Field>
+
 	<Field.Field>
-		<Field.Label>Mode</Field.Label>
+		<Field.Label>Themes</Field.Label>
 		<ToggleGroup.Root
 			type="single"
 			variant="outline"
 			size="sm"
-			value={mode}
-			onValueChange={handleModeChange}
+			value={theme}
+			onValueChange={handleThemeChange}
 		>
-			<ToggleGroup.Item value="light">Light</ToggleGroup.Item>
-			<ToggleGroup.Item value="dark">Dark</ToggleGroup.Item>
+			<ToggleGroup.Item value="neutral">Neutral</ToggleGroup.Item>
+			<ToggleGroup.Item value="cyan">Cyan</ToggleGroup.Item>
+			<ToggleGroup.Item value="emerald">Emerald</ToggleGroup.Item>
+			<ToggleGroup.Item value="amber">Amber</ToggleGroup.Item>
+			<ToggleGroup.Item value="rose">Rose</ToggleGroup.Item>
 		</ToggleGroup.Root>
 	</Field.Field>
 </Field.Group>

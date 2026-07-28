@@ -94,9 +94,7 @@
 	<Field.Field>
 		<Field.Content>
 			<Field.Label>Show / hide overlay</Field.Label>
-			<Field.Description>
-				Shortcut to toggle overlay window visibility
-			</Field.Description>
+			<Field.Description>Toggle overlay window visibility</Field.Description>
 		</Field.Content>
 		<div class="flex w-full items-center justify-between gap-2">
 			<kbd
@@ -133,9 +131,7 @@
 	<Field.Field>
 		<Field.Content>
 			<Field.Label>Interactive mode</Field.Label>
-			<Field.Description>
-				Shortcut to toggle overlay click-through
-			</Field.Description>
+			<Field.Description>Toggle overlay click-through</Field.Description>
 		</Field.Content>
 		<div class="flex w-full items-center justify-between gap-2">
 			<kbd

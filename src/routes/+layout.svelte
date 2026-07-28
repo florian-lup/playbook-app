@@ -4,8 +4,10 @@
 	import {
 		applyMode,
 		applyOverlayOpacity,
+		applyTheme,
 		loadMode,
 		loadOverlayOpacity,
+		loadTheme,
 	} from "$lib/settings/store";
 	import "../app.css";
 
@@ -16,11 +18,13 @@
 
 	onMount(() => {
 		void (async () => {
-			const [mode, overlayOpacity] = await Promise.all([
+			const [mode, theme, overlayOpacity] = await Promise.all([
 				loadMode(),
+				loadTheme(),
 				loadOverlayOpacity(),
 			]);
 			applyMode(mode);
+			applyTheme(theme);
 			applyOverlayOpacity(overlayOpacity);
 		})();
 	});
