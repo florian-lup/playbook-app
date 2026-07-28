@@ -6,8 +6,12 @@ import { load, type Store } from "@tauri-apps/plugin-store";
 /** UI theme — light/dark only (no OS system preference). */
 export type Theme = "light" | "dark";
 
+/** Overlay panel background opacity percent (slider range 20–100). */
+export const OVERLAY_OPACITY_MIN = 20;
+export const OVERLAY_OPACITY_MAX = 100;
+
 /**
- * Defaults for UI-owned settings (`soundEffects`, `autoLaunch`, `theme`).
+ * Defaults for UI-owned settings (`soundEffects`, `autoLaunch`, `theme`, `overlayOpacity`).
  * `alwaysOnTop` / `launchHidden` / `hardwareAcceleration` are paint placeholders
  * until Rust loaders resolve — keep those in sync with `DEFAULT_*` in
  * `src-tauri/src/settings.rs`.
@@ -22,6 +26,7 @@ export const DEFAULT_SETTINGS: {
 	launchHidden: boolean;
 	hardwareAcceleration: boolean;
 	theme: Theme;
+	overlayOpacity: number;
 } = {
 	soundEffects: false,
 	autoLaunch: true,
@@ -29,7 +34,16 @@ export const DEFAULT_SETTINGS: {
 	launchHidden: false,
 	hardwareAcceleration: true,
 	theme: "dark",
+	overlayOpacity: 50,
 };
+
+function clampOverlayOpacity(value: number): number {
+	if (!Number.isFinite(value)) return DEFAULT_SETTINGS.overlayOpacity;
+	return Math.min(
+		OVERLAY_OPACITY_MAX,
+		Math.max(OVERLAY_OPACITY_MIN, Math.round(value)),
+	);
+}
 
 let storePromise: Promise<Store> | null = null;
 
@@ -80,6 +94,33 @@ export async function loadTheme(): Promise<Theme> {
 export async function saveTheme(value: Theme): Promise<void> {
 	const store = await getStore();
 	await store.set("theme", value);
+}
+
+/** Set `--overlay-opacity` on `<html>` (percent, consumed by `.overlay-panel`). */
+export function applyOverlayOpacity(value: number): void {
+	const clamped = clampOverlayOpacity(value);
+	document.documentElement.style.setProperty(
+		"--overlay-opacity",
+		String(clamped),
+	);
+}
+
+export async function loadOverlayOpacity(): Promise<number> {
+	try {
+		const store = await getStore();
+		const value = await store.get<number>("overlayOpacity");
+		return typeof value === "number"
+			? clampOverlayOpacity(value)
+			: DEFAULT_SETTINGS.overlayOpacity;
+	} catch {
+		return DEFAULT_SETTINGS.overlayOpacity;
+	}
+}
+
+export async function saveOverlayOpacity(value: number): Promise<void> {
+	const clamped = clampOverlayOpacity(value);
+	const store = await getStore();
+	await store.set("overlayOpacity", clamped);
 }
 
 /**

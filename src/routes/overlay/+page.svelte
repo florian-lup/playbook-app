@@ -146,7 +146,7 @@
 
 {#if ready}
 	<main
-		class="m-0 flex h-full flex-col overflow-hidden overscroll-none rounded-lg bg-background/70 text-sm text-foreground"
+		class="overlay-panel m-0 flex h-full flex-col overflow-hidden overscroll-none rounded-lg text-sm text-foreground"
 	>
 		<header class="flex shrink-0 items-center justify-between gap-2 px-3 py-2">
 			<div class="flex min-w-0 items-center gap-2">

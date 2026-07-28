@@ -12,6 +12,15 @@
 	scrollbar-gutter: stable;
 }
 
+/* Overlay chrome fill — alpha from --overlay-opacity (percent, default 50). */
+.overlay-panel {
+	background-color: color-mix(
+		in oklch,
+		var(--background) calc(var(--overlay-opacity, 50) * 1%),
+		transparent
+	);
+}
+
 :root {
 	--background: oklch(1 0 0);
 	--foreground: oklch(0.145 0 0);

@@ -5,20 +5,31 @@
 	import * as ToggleGroup from "$lib/components/ui/toggle-group/index.js";
 	import {
 		DEFAULT_SETTINGS,
+		OVERLAY_OPACITY_MAX,
+		OVERLAY_OPACITY_MIN,
+		applyOverlayOpacity,
 		applyTheme,
+		loadOverlayOpacity,
 		loadTheme,
+		saveOverlayOpacity,
 		saveTheme,
 		type Theme,
 	} from "$lib/settings/store";
 
-	let opacity = $state(70);
+	let opacity = $state(DEFAULT_SETTINGS.overlayOpacity);
 	let theme = $state<Theme>(DEFAULT_SETTINGS.theme);
 	let themePending = $state(false);
 
 	onMount(() => {
 		void (async () => {
-			theme = await loadTheme();
+			const [loadedTheme, loadedOpacity] = await Promise.all([
+				loadTheme(),
+				loadOverlayOpacity(),
+			]);
+			theme = loadedTheme;
+			opacity = loadedOpacity;
 			applyTheme(theme);
+			applyOverlayOpacity(opacity);
 		})();
 	});
 
@@ -39,6 +50,14 @@
 			themePending = false;
 		}
 	}
+
+	function handleOpacityChange(value: number) {
+		opacity = value;
+		applyOverlayOpacity(value);
+		void saveOverlayOpacity(value).catch(() => {
+			// Persist failed; keep the live preview the user already sees.
+		});
+	}
 </script>
 
 <Field.Group>
@@ -48,10 +67,13 @@
 		<Slider
 			id="opacity"
 			type="single"
-			bind:value={opacity}
-			min={20}
-			max={100}
+			value={opacity}
+			min={OVERLAY_OPACITY_MIN}
+			max={OVERLAY_OPACITY_MAX}
 			step={1}
+			onValueChange={(value) => {
+				if (typeof value === "number") handleOpacityChange(value);
+			}}
 		/>
 	</Field.Field>
 
