@@ -77,6 +77,15 @@
 		startListening();
 	}
 
+	/** Called from the global dictation shortcut. */
+	export function toggleDictationFromShortcut() {
+		if (!speechSupported) {
+			dictationError = "Dictation is not supported in this environment.";
+			return;
+		}
+		toggleDictation();
+	}
+
 	function send() {
 		const trimmed = message.trim();
 		if (!trimmed) return;

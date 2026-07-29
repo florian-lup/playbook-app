@@ -3,6 +3,7 @@
 	import GripIcon from "@lucide/svelte/icons/grip";
 	import Move3dIcon from "@lucide/svelte/icons/move-3d";
 	import SquarePenIcon from "@lucide/svelte/icons/square-pen";
+	import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 	import { Button } from "$lib/components/ui/button/index.js";
 	import { ensureValidSession } from "$lib/auth/session";
 	import {
@@ -11,9 +12,11 @@
 		listMonitors,
 		loadAlwaysOnTop,
 		loadAutoLaunch,
+		loadDictationShortcut,
 		loadHardwareAcceleration,
 		loadLaunchHidden,
 		loadMode,
+		loadNewChatShortcut,
 		loadOverlayInteractiveShortcut,
 		loadOverlayMonitor,
 		loadOverlayOpacity,
@@ -47,14 +50,22 @@
 	let appliedHardwareAcceleration = $state(DEFAULT_SETTINGS.hardwareAcceleration);
 	let overlayVisibilityShortcut = $state("");
 	let overlayInteractiveShortcut = $state("");
+	let dictationShortcut = $state("");
+	let newChatShortcut = $state("");
 	let mode = $state<Mode>(DEFAULT_SETTINGS.mode);
 	let theme = $state<Theme>(DEFAULT_SETTINGS.theme);
 	let overlayOpacity = $state(DEFAULT_SETTINGS.overlayOpacity);
 	let monitors = $state<MonitorInfo[]>([]);
 	let overlayMonitor = $state("");
 	let replyGeneration = 0;
+	let chatInput = $state<{ toggleDictationFromShortcut: () => void } | null>(
+		null,
+	);
 
 	onMount(() => {
+		let cancelled = false;
+		const unlisteners: Array<() => void> = [];
+
 		void (async () => {
 			const [
 				session,
@@ -65,6 +76,8 @@
 				loadedHardwareAcceleration,
 				loadedVisibilityShortcut,
 				loadedInteractiveShortcut,
+				loadedDictationShortcut,
+				loadedNewChatShortcut,
 				loadedMode,
 				loadedTheme,
 				loadedOverlayOpacity,
@@ -79,12 +92,16 @@
 				loadHardwareAcceleration(),
 				loadOverlayVisibilityShortcut(),
 				loadOverlayInteractiveShortcut(),
+				loadDictationShortcut(),
+				loadNewChatShortcut(),
 				loadMode(),
 				loadTheme(),
 				loadOverlayOpacity(),
 				listMonitors().catch(() => [] as MonitorInfo[]),
 				loadOverlayMonitor().catch(() => null),
 			]);
+			if (cancelled) return;
+
 			soundEffects = loadedSoundEffects;
 			autoLaunch = loadedAutoLaunch;
 			alwaysOnTop = loadedAlwaysOnTop;
@@ -93,6 +110,8 @@
 			appliedHardwareAcceleration = loadedHardwareAcceleration;
 			overlayVisibilityShortcut = loadedVisibilityShortcut;
 			overlayInteractiveShortcut = loadedInteractiveShortcut;
+			dictationShortcut = loadedDictationShortcut;
+			newChatShortcut = loadedNewChatShortcut;
 			mode = loadedMode;
 			theme = loadedTheme;
 			overlayOpacity = loadedOverlayOpacity;
@@ -106,6 +125,25 @@
 				// Window API may be unavailable during teardown; UI still shows loaded value.
 			}
 			if (session) ready = true;
+		})();
+
+		void (async () => {
+			const webview = getCurrentWebviewWindow();
+			const dictationUnlisten = await webview.listen(
+				"shortcut-dictation",
+				() => {
+					chatInput?.toggleDictationFromShortcut();
+				},
+			);
+			const newChatUnlisten = await webview.listen("shortcut-new-chat", () => {
+				handleNewChat();
+			});
+			if (cancelled) {
+				dictationUnlisten();
+				newChatUnlisten();
+				return;
+			}
+			unlisteners.push(dictationUnlisten, newChatUnlisten);
 		})();
 
 		// Listen on the document root so portaled UI (settings dialog, menus)
@@ -135,6 +173,8 @@
 		window.addEventListener("keydown", handleKeyDown);
 
 		return () => {
+			cancelled = true;
+			for (const unlisten of unlisteners) unlisten();
 			root.removeEventListener("mouseleave", handleMouseLeave);
 			root.removeEventListener("mouseenter", handleMouseEnter);
 			window.removeEventListener("keydown", handleKeyDown);
@@ -202,6 +242,8 @@
 					{appliedHardwareAcceleration}
 					bind:overlayVisibilityShortcut
 					bind:overlayInteractiveShortcut
+					bind:dictationShortcut
+					bind:newChatShortcut
 					bind:mode
 					bind:theme
 					bind:overlayOpacity
@@ -230,7 +272,11 @@
 		</section>
 
 		<div class="shrink-0 px-3 pt-1">
-			<ChatInput hasMessages={messages.length > 0} onsend={handleSend} />
+			<ChatInput
+				bind:this={chatInput}
+				hasMessages={messages.length > 0}
+				onsend={handleSend}
+			/>
 		</div>
 		<footer class="flex items-center justify-end pb-1.5 px-1.5">
 			<Move3dIcon

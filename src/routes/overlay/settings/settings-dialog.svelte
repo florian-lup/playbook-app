@@ -56,6 +56,8 @@
 		appliedHardwareAcceleration = DEFAULT_SETTINGS.hardwareAcceleration,
 		overlayVisibilityShortcut = $bindable(""),
 		overlayInteractiveShortcut = $bindable(""),
+		dictationShortcut = $bindable(""),
+		newChatShortcut = $bindable(""),
 		mode = $bindable<Mode>(DEFAULT_SETTINGS.mode),
 		theme = $bindable<Theme>(DEFAULT_SETTINGS.theme),
 		overlayOpacity = $bindable(DEFAULT_SETTINGS.overlayOpacity),
@@ -70,6 +72,8 @@
 		appliedHardwareAcceleration?: boolean;
 		overlayVisibilityShortcut?: string;
 		overlayInteractiveShortcut?: string;
+		dictationShortcut?: string;
+		newChatShortcut?: string;
 		mode?: Mode;
 		theme?: Theme;
 		overlayOpacity?: number;
@@ -169,6 +173,8 @@
 				<ShortcutsSettings
 					bind:overlayVisibilityShortcut
 					bind:overlayInteractiveShortcut
+					bind:dictationShortcut
+					bind:newChatShortcut
 				/>
 			{/if}
 		{/if}

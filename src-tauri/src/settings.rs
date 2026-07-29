@@ -9,6 +9,8 @@ const HARDWARE_ACCELERATION_KEY: &str = "hardwareAcceleration";
 const SHORTCUTS_KEY: &str = "shortcuts";
 const OVERLAY_VISIBILITY_KEY: &str = "overlayVisibility";
 const OVERLAY_INTERACTIVE_KEY: &str = "overlayInteractive";
+const DICTATION_KEY: &str = "dictation";
+const NEW_CHAT_KEY: &str = "newChat";
 const OVERLAY_MONITOR_KEY: &str = "overlayMonitor";
 const OVERLAY_POSITION_KEY: &str = "overlayPosition";
 const OVERLAY_LABEL: &str = "overlay";
@@ -18,6 +20,8 @@ const DEFAULT_LAUNCH_HIDDEN: bool = false;
 const DEFAULT_HARDWARE_ACCELERATION: bool = true;
 const DEFAULT_OVERLAY_VISIBILITY_SHORTCUT: &str = "Control+Space";
 const DEFAULT_OVERLAY_INTERACTIVE_SHORTCUT: &str = "Shift+Space";
+const DEFAULT_DICTATION_SHORTCUT: &str = "Control+Shift+Space";
+const DEFAULT_NEW_CHAT_SHORTCUT: &str = "Control+Shift+N";
 
 /// Absolute physical outer position of the overlay window.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
@@ -78,6 +82,18 @@ pub fn get_overlay_interactive_shortcut(app: AppHandle) -> String {
     overlay_interactive_shortcut(&app)
 }
 
+/// Stored override, else default.
+#[tauri::command]
+pub fn get_dictation_shortcut(app: AppHandle) -> String {
+    dictation_shortcut(&app)
+}
+
+/// Stored override, else default.
+#[tauri::command]
+pub fn get_new_chat_shortcut(app: AppHandle) -> String {
+    new_chat_shortcut(&app)
+}
+
 /// Read the overlay always-on-top preference from the shared settings store.
 pub(crate) fn always_on_top(app: &AppHandle) -> bool {
     let Ok(store) = app.store(SETTINGS_FILE) else {
@@ -129,22 +145,11 @@ pub(crate) fn apply_hardware_acceleration(app: &AppHandle) {
 
 /// Read `shortcuts.overlayVisibility` from the shared settings store.
 pub(crate) fn overlay_visibility_shortcut(app: &AppHandle) -> String {
-    let Ok(store) = app.store(SETTINGS_FILE) else {
-        return DEFAULT_OVERLAY_VISIBILITY_SHORTCUT.to_string();
-    };
-
-    if let Some(shortcuts) = store.get(SHORTCUTS_KEY) {
-        if let Some(value) = shortcuts
-            .get(OVERLAY_VISIBILITY_KEY)
-            .and_then(|v| v.as_str())
-        {
-            if !value.is_empty() {
-                return value.to_string();
-            }
-        }
-    }
-
-    DEFAULT_OVERLAY_VISIBILITY_SHORTCUT.to_string()
+    read_shortcut(
+        app,
+        OVERLAY_VISIBILITY_KEY,
+        DEFAULT_OVERLAY_VISIBILITY_SHORTCUT,
+    )
 }
 
 pub(crate) fn save_overlay_visibility_shortcut(
@@ -156,22 +161,11 @@ pub(crate) fn save_overlay_visibility_shortcut(
 
 /// Read `shortcuts.overlayInteractive` from the shared settings store.
 pub(crate) fn overlay_interactive_shortcut(app: &AppHandle) -> String {
-    let Ok(store) = app.store(SETTINGS_FILE) else {
-        return DEFAULT_OVERLAY_INTERACTIVE_SHORTCUT.to_string();
-    };
-
-    if let Some(shortcuts) = store.get(SHORTCUTS_KEY) {
-        if let Some(value) = shortcuts
-            .get(OVERLAY_INTERACTIVE_KEY)
-            .and_then(|v| v.as_str())
-        {
-            if !value.is_empty() {
-                return value.to_string();
-            }
-        }
-    }
-
-    DEFAULT_OVERLAY_INTERACTIVE_SHORTCUT.to_string()
+    read_shortcut(
+        app,
+        OVERLAY_INTERACTIVE_KEY,
+        DEFAULT_OVERLAY_INTERACTIVE_SHORTCUT,
+    )
 }
 
 pub(crate) fn save_overlay_interactive_shortcut(
@@ -179,6 +173,40 @@ pub(crate) fn save_overlay_interactive_shortcut(
     shortcut: &str,
 ) -> Result<(), String> {
     save_shortcut(app, OVERLAY_INTERACTIVE_KEY, shortcut)
+}
+
+/// Read `shortcuts.dictation` from the shared settings store.
+pub(crate) fn dictation_shortcut(app: &AppHandle) -> String {
+    read_shortcut(app, DICTATION_KEY, DEFAULT_DICTATION_SHORTCUT)
+}
+
+pub(crate) fn save_dictation_shortcut(app: &AppHandle, shortcut: &str) -> Result<(), String> {
+    save_shortcut(app, DICTATION_KEY, shortcut)
+}
+
+/// Read `shortcuts.newChat` from the shared settings store.
+pub(crate) fn new_chat_shortcut(app: &AppHandle) -> String {
+    read_shortcut(app, NEW_CHAT_KEY, DEFAULT_NEW_CHAT_SHORTCUT)
+}
+
+pub(crate) fn save_new_chat_shortcut(app: &AppHandle, shortcut: &str) -> Result<(), String> {
+    save_shortcut(app, NEW_CHAT_KEY, shortcut)
+}
+
+fn read_shortcut(app: &AppHandle, key: &str, default: &str) -> String {
+    let Ok(store) = app.store(SETTINGS_FILE) else {
+        return default.to_string();
+    };
+
+    if let Some(shortcuts) = store.get(SHORTCUTS_KEY) {
+        if let Some(value) = shortcuts.get(key).and_then(|v| v.as_str()) {
+            if !value.is_empty() {
+                return value.to_string();
+            }
+        }
+    }
+
+    default.to_string()
 }
 
 /// Preferred overlay monitor name (`None` = primary).

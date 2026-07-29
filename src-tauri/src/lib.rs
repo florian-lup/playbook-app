@@ -14,11 +14,14 @@ use focus::{enable_overlay_focus, release_overlay_focus};
 use game::get_detected_game;
 use placement::{get_overlay_monitor, list_monitors, set_overlay_monitor};
 use settings::{
-    get_always_on_top, get_hardware_acceleration, get_launch_hidden,
-    get_overlay_interactive_shortcut, get_overlay_visibility_shortcut, set_always_on_top,
-    set_hardware_acceleration, set_launch_hidden,
+    get_always_on_top, get_dictation_shortcut, get_hardware_acceleration, get_launch_hidden,
+    get_new_chat_shortcut, get_overlay_interactive_shortcut, get_overlay_visibility_shortcut,
+    set_always_on_top, set_hardware_acceleration, set_launch_hidden,
 };
-use shortcuts::{set_overlay_interactive_shortcut, set_overlay_visibility_shortcut};
+use shortcuts::{
+    set_dictation_shortcut, set_new_chat_shortcut, set_overlay_interactive_shortcut,
+    set_overlay_visibility_shortcut,
+};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -56,8 +59,12 @@ pub fn run() {
             set_overlay_monitor,
             get_overlay_visibility_shortcut,
             get_overlay_interactive_shortcut,
+            get_dictation_shortcut,
+            get_new_chat_shortcut,
             set_overlay_visibility_shortcut,
             set_overlay_interactive_shortcut,
+            set_dictation_shortcut,
+            set_new_chat_shortcut,
             enable_overlay_focus,
             release_overlay_focus,
         ])
@@ -81,6 +88,12 @@ pub fn run() {
                 }
                 if let Err(err) = shortcuts::register_overlay_interactive_shortcut(app.handle()) {
                     eprintln!("failed to register overlay interactive shortcut: {err}");
+                }
+                if let Err(err) = shortcuts::register_dictation_shortcut(app.handle()) {
+                    eprintln!("failed to register dictation shortcut: {err}");
+                }
+                if let Err(err) = shortcuts::register_new_chat_shortcut(app.handle()) {
+                    eprintln!("failed to register new-chat shortcut: {err}");
                 }
             }
 

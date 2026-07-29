@@ -39,6 +39,16 @@ description = "Allows reading the overlay interactive-mode shortcut (stored over
 commands.allow = ["get_overlay_interactive_shortcut"]
 
 [[permission]]
+identifier = "allow-get-dictation-shortcut"
+description = "Allows reading the dictation toggle shortcut (stored override or default)"
+commands.allow = ["get_dictation_shortcut"]
+
+[[permission]]
+identifier = "allow-get-new-chat-shortcut"
+description = "Allows reading the new-chat shortcut (stored override or default)"
+commands.allow = ["get_new_chat_shortcut"]
+
+[[permission]]
 identifier = "allow-list-monitors"
 description = "Allows listing connected monitors for the overlay display picker"
 commands.allow = ["list_monitors"]

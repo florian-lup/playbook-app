@@ -1,6 +1,6 @@
 use std::sync::Mutex;
 
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutEvent, ShortcutState};
 
 use crate::auth::{create_window, has_stored_session};
@@ -9,8 +9,14 @@ use crate::settings;
 
 const OVERLAY_LABEL: &str = "overlay";
 
+/// Frontend listens for these on the overlay webview.
+const DICTATION_EVENT: &str = "shortcut-dictation";
+const NEW_CHAT_EVENT: &str = "shortcut-new-chat";
+
 static REGISTERED_VISIBILITY_SHORTCUT: Mutex<Option<String>> = Mutex::new(None);
 static REGISTERED_INTERACTIVE_SHORTCUT: Mutex<Option<String>> = Mutex::new(None);
+static REGISTERED_DICTATION_SHORTCUT: Mutex<Option<String>> = Mutex::new(None);
+static REGISTERED_NEW_CHAT_SHORTCUT: Mutex<Option<String>> = Mutex::new(None);
 
 /// When true, the overlay ignores cursor events (clicks pass through to the game).
 /// Default is false — interactive mode is on.
@@ -88,23 +94,37 @@ fn on_overlay_interactive_shortcut(app: &AppHandle, _shortcut: &Shortcut, event:
     }
 }
 
-/// Always register the show/hide shortcut from the settings store.
-pub(crate) fn register_overlay_visibility_shortcut(app: &AppHandle) -> Result<(), String> {
-    let shortcut = settings::overlay_visibility_shortcut(app);
-    apply_visibility_shortcut(app, &shortcut)
+/// Show the overlay (if present) and notify the frontend to handle a chat action.
+fn emit_overlay_chat_shortcut(app: &AppHandle, event_name: &str) {
+    let Some(window) = app.get_webview_window(OVERLAY_LABEL) else {
+        return;
+    };
+    let _ = window.show();
+    apply_click_through_state(app);
+    let _ = window.emit(event_name, ());
 }
 
-/// Always register the interactive-mode shortcut from the settings store.
-pub(crate) fn register_overlay_interactive_shortcut(app: &AppHandle) -> Result<(), String> {
-    let shortcut = settings::overlay_interactive_shortcut(app);
-    apply_interactive_shortcut(app, &shortcut)
+fn on_dictation_shortcut(app: &AppHandle, _shortcut: &Shortcut, event: ShortcutEvent) {
+    if event.state() == ShortcutState::Pressed {
+        emit_overlay_chat_shortcut(app, DICTATION_EVENT);
+    }
 }
 
-fn apply_visibility_shortcut(app: &AppHandle, shortcut: &str) -> Result<(), String> {
-    let previous = REGISTERED_VISIBILITY_SHORTCUT
-        .lock()
-        .ok()
-        .and_then(|guard| guard.clone());
+fn on_new_chat_shortcut(app: &AppHandle, _shortcut: &Shortcut, event: ShortcutEvent) {
+    if event.state() == ShortcutState::Pressed {
+        emit_overlay_chat_shortcut(app, NEW_CHAT_EVENT);
+    }
+}
+
+type ShortcutHandler = fn(&AppHandle, &Shortcut, ShortcutEvent);
+
+fn apply_shortcut(
+    app: &AppHandle,
+    registered: &Mutex<Option<String>>,
+    shortcut: &str,
+    handler: ShortcutHandler,
+) -> Result<(), String> {
+    let previous = registered.lock().ok().and_then(|guard| guard.clone());
 
     if let Some(ref old) = previous {
         let _ = app.global_shortcut().unregister(old.as_str());
@@ -112,69 +132,95 @@ fn apply_visibility_shortcut(app: &AppHandle, shortcut: &str) -> Result<(), Stri
 
     let shortcut_owned = shortcut.to_string();
     app.global_shortcut()
-        .on_shortcut(shortcut, on_overlay_visibility_shortcut)
+        .on_shortcut(shortcut, handler)
         .map_err(|e| {
             if let Some(ref old) = previous {
-                let _ = app
-                    .global_shortcut()
-                    .on_shortcut(old.as_str(), on_overlay_visibility_shortcut);
-                if let Ok(mut guard) = REGISTERED_VISIBILITY_SHORTCUT.lock() {
+                let _ = app.global_shortcut().on_shortcut(old.as_str(), handler);
+                if let Ok(mut guard) = registered.lock() {
                     *guard = Some(old.clone());
                 }
             }
             e.to_string()
         })?;
 
-    if let Ok(mut guard) = REGISTERED_VISIBILITY_SHORTCUT.lock() {
+    if let Ok(mut guard) = registered.lock() {
         *guard = Some(shortcut_owned);
     }
 
     Ok(())
 }
 
-fn apply_interactive_shortcut(app: &AppHandle, shortcut: &str) -> Result<(), String> {
-    let previous = REGISTERED_INTERACTIVE_SHORTCUT
-        .lock()
-        .ok()
-        .and_then(|guard| guard.clone());
-
-    if let Some(ref old) = previous {
-        let _ = app.global_shortcut().unregister(old.as_str());
-    }
-
-    let shortcut_owned = shortcut.to_string();
-    app.global_shortcut()
-        .on_shortcut(shortcut, on_overlay_interactive_shortcut)
-        .map_err(|e| {
-            if let Some(ref old) = previous {
-                let _ = app
-                    .global_shortcut()
-                    .on_shortcut(old.as_str(), on_overlay_interactive_shortcut);
-                if let Ok(mut guard) = REGISTERED_INTERACTIVE_SHORTCUT.lock() {
-                    *guard = Some(old.clone());
-                }
-            }
-            e.to_string()
-        })?;
-
-    if let Ok(mut guard) = REGISTERED_INTERACTIVE_SHORTCUT.lock() {
-        *guard = Some(shortcut_owned);
-    }
-
-    Ok(())
-}
-
-/// Remap the always-on show/hide shortcut. Does not enable/disable the feature.
-#[tauri::command]
-pub fn set_overlay_visibility_shortcut(app: AppHandle, shortcut: String) -> Result<String, String> {
+fn remap_shortcut(
+    app: &AppHandle,
+    registered: &Mutex<Option<String>>,
+    shortcut: String,
+    handler: ShortcutHandler,
+    save: fn(&AppHandle, &str) -> Result<(), String>,
+) -> Result<String, String> {
     let trimmed = shortcut.trim();
     if trimmed.is_empty() {
         return Err("shortcut must not be empty".into());
     }
 
-    apply_visibility_shortcut(&app, trimmed)?;
-    settings::save_overlay_visibility_shortcut(&app, trimmed)?;
+    apply_shortcut(app, registered, trimmed, handler)?;
+    save(app, trimmed)?;
     Ok(trimmed.to_string())
+}
+
+/// Always register the show/hide shortcut from the settings store.
+pub(crate) fn register_overlay_visibility_shortcut(app: &AppHandle) -> Result<(), String> {
+    let shortcut = settings::overlay_visibility_shortcut(app);
+    apply_shortcut(
+        app,
+        &REGISTERED_VISIBILITY_SHORTCUT,
+        &shortcut,
+        on_overlay_visibility_shortcut,
+    )
+}
+
+/// Always register the interactive-mode shortcut from the settings store.
+pub(crate) fn register_overlay_interactive_shortcut(app: &AppHandle) -> Result<(), String> {
+    let shortcut = settings::overlay_interactive_shortcut(app);
+    apply_shortcut(
+        app,
+        &REGISTERED_INTERACTIVE_SHORTCUT,
+        &shortcut,
+        on_overlay_interactive_shortcut,
+    )
+}
+
+/// Always register the dictation shortcut from the settings store.
+pub(crate) fn register_dictation_shortcut(app: &AppHandle) -> Result<(), String> {
+    let shortcut = settings::dictation_shortcut(app);
+    apply_shortcut(
+        app,
+        &REGISTERED_DICTATION_SHORTCUT,
+        &shortcut,
+        on_dictation_shortcut,
+    )
+}
+
+/// Always register the new-chat shortcut from the settings store.
+pub(crate) fn register_new_chat_shortcut(app: &AppHandle) -> Result<(), String> {
+    let shortcut = settings::new_chat_shortcut(app);
+    apply_shortcut(
+        app,
+        &REGISTERED_NEW_CHAT_SHORTCUT,
+        &shortcut,
+        on_new_chat_shortcut,
+    )
+}
+
+/// Remap the always-on show/hide shortcut. Does not enable/disable the feature.
+#[tauri::command]
+pub fn set_overlay_visibility_shortcut(app: AppHandle, shortcut: String) -> Result<String, String> {
+    remap_shortcut(
+        &app,
+        &REGISTERED_VISIBILITY_SHORTCUT,
+        shortcut,
+        on_overlay_visibility_shortcut,
+        settings::save_overlay_visibility_shortcut,
+    )
 }
 
 /// Remap the interactive-mode (click-through) shortcut. Does not enable/disable the feature.
@@ -183,12 +229,35 @@ pub fn set_overlay_interactive_shortcut(
     app: AppHandle,
     shortcut: String,
 ) -> Result<String, String> {
-    let trimmed = shortcut.trim();
-    if trimmed.is_empty() {
-        return Err("shortcut must not be empty".into());
-    }
+    remap_shortcut(
+        &app,
+        &REGISTERED_INTERACTIVE_SHORTCUT,
+        shortcut,
+        on_overlay_interactive_shortcut,
+        settings::save_overlay_interactive_shortcut,
+    )
+}
 
-    apply_interactive_shortcut(&app, trimmed)?;
-    settings::save_overlay_interactive_shortcut(&app, trimmed)?;
-    Ok(trimmed.to_string())
+/// Remap the dictation toggle shortcut. Does not enable/disable the feature.
+#[tauri::command]
+pub fn set_dictation_shortcut(app: AppHandle, shortcut: String) -> Result<String, String> {
+    remap_shortcut(
+        &app,
+        &REGISTERED_DICTATION_SHORTCUT,
+        shortcut,
+        on_dictation_shortcut,
+        settings::save_dictation_shortcut,
+    )
+}
+
+/// Remap the new-chat shortcut. Does not enable/disable the feature.
+#[tauri::command]
+pub fn set_new_chat_shortcut(app: AppHandle, shortcut: String) -> Result<String, String> {
+    remap_shortcut(
+        &app,
+        &REGISTERED_NEW_CHAT_SHORTCUT,
+        shortcut,
+        on_new_chat_shortcut,
+        settings::save_new_chat_shortcut,
+    )
 }

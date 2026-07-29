@@ -277,6 +277,26 @@ export async function setOverlayInteractiveShortcut(
 	return invoke<string>("set_overlay_interactive_shortcut", { shortcut });
 }
 
+/** Stored override, else Rust default. */
+export async function loadDictationShortcut(): Promise<string> {
+	return invoke<string>("get_dictation_shortcut");
+}
+
+/** Remap the dictation toggle shortcut via Rust (re-registers globally). */
+export async function setDictationShortcut(shortcut: string): Promise<string> {
+	return invoke<string>("set_dictation_shortcut", { shortcut });
+}
+
+/** Stored override, else Rust default. */
+export async function loadNewChatShortcut(): Promise<string> {
+	return invoke<string>("get_new_chat_shortcut");
+}
+
+/** Remap the new-chat shortcut via Rust (re-registers globally). */
+export async function setNewChatShortcut(shortcut: string): Promise<string> {
+	return invoke<string>("set_new_chat_shortcut", { shortcut });
+}
+
 /**
  * Map a `KeyboardEvent.code` / accelerator token to a short key name.
  * `KeyM` → `M`, `Digit1` → `1` (global-hotkey accepts these aliases).
