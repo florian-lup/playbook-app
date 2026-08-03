@@ -24,6 +24,38 @@ pub struct StoredSession {
     pub provider_refresh_token: Option<String>,
 }
 
+/// User fields supabase-js needs to restore a session. Everything else —
+/// notably `identities`, which grows with linked providers — is dropped so
+/// the gzipped keychain blob stays under `MAX_CREDENTIAL_BYTES`. Refresh
+/// responses return the full user, so each save re-trims.
+const KEPT_USER_FIELDS: [&str; 14] = [
+    "id",
+    "aud",
+    "role",
+    "email",
+    "phone",
+    "email_confirmed_at",
+    "phone_confirmed_at",
+    "confirmed_at",
+    "last_sign_in_at",
+    "created_at",
+    "updated_at",
+    "is_anonymous",
+    "app_metadata",
+    "user_metadata",
+];
+
+fn trim_user(user: Value) -> Value {
+    let Value::Object(map) = user else {
+        return user;
+    };
+    Value::Object(
+        map.into_iter()
+            .filter(|(key, _)| KEPT_USER_FIELDS.contains(&key.as_str()))
+            .collect(),
+    )
+}
+
 fn validate_session(session: &StoredSession) -> Result<(), String> {
     if session.access_token.is_empty() {
         return Err("access_token must not be empty".into());
@@ -41,8 +73,9 @@ fn validate_session(session: &StoredSession) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn save_session(session: StoredSession) -> Result<(), String> {
+pub fn save_session(mut session: StoredSession) -> Result<(), String> {
     validate_session(&session)?;
+    session.user = trim_user(std::mem::take(&mut session.user));
     keychain::save_session(&session)
 }
 

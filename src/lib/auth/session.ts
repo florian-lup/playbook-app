@@ -1,4 +1,4 @@
-import type { Session } from "@supabase/supabase-js";
+import { isAuthRetryableFetchError, type Session } from "@supabase/supabase-js";
 import { showAuthWindow, showOverlayWindow } from "$lib/auth/window";
 import { supabase } from "$lib/supabase";
 
@@ -36,19 +36,31 @@ export async function signOut() {
 
 /**
  * Confirms the stored session with the Auth server via `getUser()`.
- * On failure, clears local state and switches to the auth window.
+ *
+ * Only a definitive auth failure (revoked / invalid session) clears local
+ * state. Network failures (offline, server unreachable) fall back to the
+ * stored session so an offline launch never destroys the refresh token —
+ * `autoRefreshToken` recovers once the network is back.
  */
 export async function ensureValidSession(): Promise<Session | null> {
 	const { data, error } = await supabase.auth.getUser();
+
+	if (error && isAuthRetryableFetchError(error)) {
+		const session = await getStoredSession();
+		if (session) return session;
+		// Nothing usable right now — show auth, but keep the keychain so the
+		// next online launch can still restore the session.
+		await showAuthWindow();
+		return null;
+	}
+
 	if (error || !data.user) {
 		await clearLocalSession();
 		await showAuthWindow();
 		return null;
 	}
 
-	const {
-		data: { session },
-	} = await supabase.auth.getSession();
+	const session = await getStoredSession();
 	if (!session) {
 		await clearLocalSession();
 		await showAuthWindow();
@@ -56,6 +68,22 @@ export async function ensureValidSession(): Promise<Session | null> {
 	}
 
 	return session;
+}
+
+/**
+ * Local (keychain-backed) session. `getSession()` refreshes an expired
+ * access token, which can itself fail offline — treat that as no session
+ * for now rather than letting the rejection escape.
+ */
+async function getStoredSession(): Promise<Session | null> {
+	try {
+		const {
+			data: { session },
+		} = await supabase.auth.getSession();
+		return session;
+	} catch {
+		return null;
+	}
 }
 
 /** If already signed in, open the overlay (used on the auth window). */
