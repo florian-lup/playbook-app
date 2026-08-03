@@ -19,20 +19,25 @@ fn overlay_window(app: &AppHandle) -> Result<WebviewWindow, String> {
 }
 
 #[cfg(windows)]
-fn capture_previous_foreground(overlay: &WebviewWindow) -> Result<(), String> {
-    use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+fn capture_previous_foreground() {
+    use windows::Win32::System::Threading::GetCurrentProcessId;
+    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
 
-    let overlay_hwnd = overlay.hwnd().map_err(|e| e.to_string())?;
     let foreground = unsafe { GetForegroundWindow() };
+    if foreground.0.is_null() {
+        return;
+    }
 
-    if foreground.0.is_null() || foreground == overlay_hwnd {
-        return Ok(());
+    // Never save one of our own windows (overlay, auth) as the "game".
+    let mut pid = 0u32;
+    unsafe { GetWindowThreadProcessId(foreground, Some(&mut pid)) };
+    if pid == unsafe { GetCurrentProcessId() } {
+        return;
     }
 
     if let Ok(mut guard) = PREV_FOREGROUND.lock() {
         *guard = Some(foreground.0 as isize);
     }
-    Ok(())
 }
 
 /// Give foreground + keyboard to another process's window.
@@ -89,13 +94,24 @@ fn clear_local_focus() {
 #[cfg(windows)]
 fn restore_previous_foreground(overlay: &WebviewWindow) -> Result<(), String> {
     use windows::Win32::Foundation::HWND;
-    use windows::Win32::UI::WindowsAndMessaging::IsWindow;
+    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, IsWindow};
 
     let overlay_hwnd = overlay.hwnd().map_err(|e| e.to_string())?;
+
+    // Only force-restore when the overlay actually holds foreground. Otherwise
+    // (e.g. the user alt-tabbed elsewhere while hovering) we'd steal focus
+    // from an unrelated app.
+    if unsafe { GetForegroundWindow() } != overlay_hwnd {
+        clear_local_focus();
+        return Ok(());
+    }
+
+    // Take (not just read) so a consumed handle can't be replayed by a later
+    // release that never went through a fresh capture.
     let saved = PREV_FOREGROUND
         .lock()
         .ok()
-        .and_then(|guard| *guard)
+        .and_then(|mut guard| guard.take())
         .filter(|&hwnd| hwnd != 0 && hwnd != overlay_hwnd.0 as isize);
 
     let Some(raw) = saved else {
@@ -119,7 +135,7 @@ pub fn enable_overlay_focus(app: AppHandle) -> Result<(), String> {
     let window = overlay_window(&app)?;
 
     #[cfg(windows)]
-    capture_previous_foreground(&window)?;
+    capture_previous_foreground();
 
     window.set_focusable(true).map_err(|e| e.to_string())?;
     Ok(())

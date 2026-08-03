@@ -28,6 +28,9 @@ fn toggle_overlay_visibility(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(OVERLAY_LABEL) {
         match window.is_visible() {
             Ok(true) => {
+                // Hand focus back first: hiding a focused window lets Windows
+                // pick an arbitrary next foreground window instead of the game.
+                let _ = release_overlay_focus(app.clone());
                 let _ = window.hide();
             }
             Ok(false) => {

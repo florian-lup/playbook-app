@@ -64,6 +64,12 @@ pub(crate) fn create_window(app: &AppHandle, label: &str) -> Result<(), String> 
     let window = builder.build().map_err(|e| e.to_string())?;
 
     if label == OVERLAY_LABEL {
+        // Start in the released state: the overlay only becomes focusable on
+        // hover (enable_overlay_focus), so a click before the first mouseenter
+        // can never steal game focus.
+        if let Err(err) = window.set_focusable(false) {
+            eprintln!("failed to make overlay non-focusable: {err}");
+        }
         if let Err(err) = placement::apply_overlay_placement(app, &window) {
             eprintln!("failed to apply overlay placement: {err}");
         }
