@@ -154,29 +154,20 @@
 				>
 					{displayValue(shortcut.id)}
 				</kbd>
-				{#if recording === shortcut.id}
-					<Button
-						type="button"
-						variant="outline"
-						size="sm"
-						class="rounded-md"
-						disabled={pending}
-						onclick={cancelRecording}
-					>
-						Cancel
-					</Button>
-				{:else}
-					<Button
-						type="button"
-						variant="outline"
-						size="sm"
-						class="rounded-md"
-						disabled={pending}
-						onclick={() => startRecording(shortcut.id)}
-					>
-						Change
-					</Button>
-				{/if}
+				<!-- Keep one button in the DOM so dialog focus trap doesn't jump to the top. -->
+				<Button
+					type="button"
+					variant="outline"
+					size="sm"
+					class="rounded-md"
+					disabled={pending}
+					onclick={() =>
+						recording === shortcut.id
+							? cancelRecording()
+							: startRecording(shortcut.id)}
+				>
+					{recording === shortcut.id ? "Cancel" : "Change"}
+				</Button>
 			</div>
 		</Field.Field>
 	{/each}
