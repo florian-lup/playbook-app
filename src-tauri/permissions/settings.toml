@@ -29,6 +29,11 @@ description = "Allows persisting the hardware-acceleration setting (applies on n
 commands.allow = ["set_hardware_acceleration"]
 
 [[permission]]
+identifier = "allow-get-applied-hardware-acceleration"
+description = "Allows reading the hardware-acceleration value applied at process startup"
+commands.allow = ["get_applied_hardware_acceleration"]
+
+[[permission]]
 identifier = "allow-get-overlay-visibility-shortcut"
 description = "Allows reading the overlay show/hide shortcut (stored override or default)"
 commands.allow = ["get_overlay_visibility_shortcut"]

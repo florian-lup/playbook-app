@@ -11,6 +11,7 @@
 		applyAlwaysOnTop,
 		listMonitors,
 		loadAlwaysOnTop,
+		loadAppliedHardwareAcceleration,
 		loadAutoLaunch,
 		loadDictationShortcut,
 		loadHardwareAcceleration,
@@ -74,6 +75,7 @@
 				loadedAlwaysOnTop,
 				loadedLaunchHidden,
 				loadedHardwareAcceleration,
+				loadedAppliedHardwareAcceleration,
 				loadedVisibilityShortcut,
 				loadedInteractiveShortcut,
 				loadedDictationShortcut,
@@ -90,6 +92,7 @@
 				loadAlwaysOnTop(),
 				loadLaunchHidden(),
 				loadHardwareAcceleration(),
+				loadAppliedHardwareAcceleration(),
 				loadOverlayVisibilityShortcut(),
 				loadOverlayInteractiveShortcut(),
 				loadDictationShortcut(),
@@ -107,7 +110,7 @@
 			alwaysOnTop = loadedAlwaysOnTop;
 			launchHidden = loadedLaunchHidden;
 			hardwareAcceleration = loadedHardwareAcceleration;
-			appliedHardwareAcceleration = loadedHardwareAcceleration;
+			appliedHardwareAcceleration = loadedAppliedHardwareAcceleration;
 			overlayVisibilityShortcut = loadedVisibilityShortcut;
 			overlayInteractiveShortcut = loadedInteractiveShortcut;
 			dictationShortcut = loadedDictationShortcut;
@@ -247,7 +250,7 @@
 					bind:mode
 					bind:theme
 					bind:overlayOpacity
-					{monitors}
+					bind:monitors
 					bind:overlayMonitor
 				/>
 				<SessionMenu onerror={(message) => (error = message)} />

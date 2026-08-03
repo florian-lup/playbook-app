@@ -43,6 +43,17 @@ export const DEFAULT_SETTINGS: {
 	overlayOpacity: 50,
 };
 
+/**
+ * Paint placeholders when a Rust shortcut loader fails — keep in sync with
+ * `DEFAULT_*_SHORTCUT` in `src-tauri/src/settings.rs`.
+ */
+export const DEFAULT_SHORTCUTS = {
+	overlayVisibility: "Control+Space",
+	overlayInteractive: "Shift+Space",
+	dictation: "Control+Shift+Space",
+	newChat: "Control+Shift+N",
+} as const;
+
 function clampOverlayOpacity(value: number): number {
 	if (!Number.isFinite(value)) return DEFAULT_SETTINGS.overlayOpacity;
 	return Math.min(
@@ -170,10 +181,16 @@ export async function loadAutoLaunch(): Promise<boolean> {
 		if (typeof stored !== "boolean") {
 			try {
 				await setAutoLaunch(DEFAULT_SETTINGS.autoLaunch);
+				return DEFAULT_SETTINGS.autoLaunch;
 			} catch {
-				// OS registration failed; still report the intended default.
+				// OS registration failed — report the real state, not the intent,
+				// so the toggle doesn't show enabled while autostart isn't registered.
+				try {
+					return await isEnabled();
+				} catch {
+					return false;
+				}
 			}
-			return DEFAULT_SETTINGS.autoLaunch;
 		}
 
 		try {
@@ -197,9 +214,13 @@ export async function setAutoLaunch(value: boolean): Promise<void> {
 	await store.set("autoLaunch", value);
 }
 
-/** Stored override, else Rust default. */
+/** Stored override, else Rust default. Falls back to the default on failure. */
 export async function loadAlwaysOnTop(): Promise<boolean> {
-	return invoke<boolean>("get_always_on_top");
+	try {
+		return await invoke<boolean>("get_always_on_top");
+	} catch {
+		return DEFAULT_SETTINGS.alwaysOnTop;
+	}
 }
 
 /** Apply always-on-top to the current window without rewriting the store. */
@@ -212,9 +233,13 @@ export async function setAlwaysOnTop(value: boolean): Promise<void> {
 	await invoke("set_always_on_top", { value });
 }
 
-/** Stored override, else Rust default. */
+/** Stored override, else Rust default. Falls back to the default on failure. */
 export async function loadLaunchHidden(): Promise<boolean> {
-	return invoke<boolean>("get_launch_hidden");
+	try {
+		return await invoke<boolean>("get_launch_hidden");
+	} catch {
+		return DEFAULT_SETTINGS.launchHidden;
+	}
 }
 
 /** Persist via Rust — takes effect on the next cold launch of the overlay. */
@@ -222,14 +247,30 @@ export async function setLaunchHidden(value: boolean): Promise<void> {
 	await invoke("set_launch_hidden", { value });
 }
 
-/** Stored override, else Rust default. */
+/** Stored override, else Rust default. Falls back to the default on failure. */
 export async function loadHardwareAcceleration(): Promise<boolean> {
-	return invoke<boolean>("get_hardware_acceleration");
+	try {
+		return await invoke<boolean>("get_hardware_acceleration");
+	} catch {
+		return DEFAULT_SETTINGS.hardwareAcceleration;
+	}
 }
 
 /** Persist via Rust — takes effect on the next app restart. */
 export async function setHardwareAcceleration(value: boolean): Promise<void> {
 	await invoke("set_hardware_acceleration", { value });
+}
+
+/**
+ * Value actually applied to the WebView at process startup — stays accurate
+ * after the overlay window is recreated mid-session, unlike the stored value.
+ */
+export async function loadAppliedHardwareAcceleration(): Promise<boolean> {
+	try {
+		return await invoke<boolean>("get_applied_hardware_acceleration");
+	} catch {
+		return DEFAULT_SETTINGS.hardwareAcceleration;
+	}
 }
 
 export type MonitorInfo = {
@@ -253,9 +294,13 @@ export async function setOverlayMonitor(name: string | null): Promise<void> {
 	await invoke("set_overlay_monitor", { name });
 }
 
-/** Stored override, else Rust default. */
+/** Stored override, else Rust default. Falls back to the default on failure. */
 export async function loadOverlayVisibilityShortcut(): Promise<string> {
-	return invoke<string>("get_overlay_visibility_shortcut");
+	try {
+		return await invoke<string>("get_overlay_visibility_shortcut");
+	} catch {
+		return DEFAULT_SHORTCUTS.overlayVisibility;
+	}
 }
 
 /** Remap the always-on show/hide shortcut via Rust (re-registers globally). */
@@ -265,9 +310,13 @@ export async function setOverlayVisibilityShortcut(
 	return invoke<string>("set_overlay_visibility_shortcut", { shortcut });
 }
 
-/** Stored override, else Rust default. */
+/** Stored override, else Rust default. Falls back to the default on failure. */
 export async function loadOverlayInteractiveShortcut(): Promise<string> {
-	return invoke<string>("get_overlay_interactive_shortcut");
+	try {
+		return await invoke<string>("get_overlay_interactive_shortcut");
+	} catch {
+		return DEFAULT_SHORTCUTS.overlayInteractive;
+	}
 }
 
 /** Remap the interactive-mode shortcut via Rust (re-registers globally). */
@@ -277,9 +326,13 @@ export async function setOverlayInteractiveShortcut(
 	return invoke<string>("set_overlay_interactive_shortcut", { shortcut });
 }
 
-/** Stored override, else Rust default. */
+/** Stored override, else Rust default. Falls back to the default on failure. */
 export async function loadDictationShortcut(): Promise<string> {
-	return invoke<string>("get_dictation_shortcut");
+	try {
+		return await invoke<string>("get_dictation_shortcut");
+	} catch {
+		return DEFAULT_SHORTCUTS.dictation;
+	}
 }
 
 /** Remap the dictation toggle shortcut via Rust (re-registers globally). */
@@ -287,9 +340,13 @@ export async function setDictationShortcut(shortcut: string): Promise<string> {
 	return invoke<string>("set_dictation_shortcut", { shortcut });
 }
 
-/** Stored override, else Rust default. */
+/** Stored override, else Rust default. Falls back to the default on failure. */
 export async function loadNewChatShortcut(): Promise<string> {
-	return invoke<string>("get_new_chat_shortcut");
+	try {
+		return await invoke<string>("get_new_chat_shortcut");
+	} catch {
+		return DEFAULT_SHORTCUTS.newChat;
+	}
 }
 
 /** Remap the new-chat shortcut via Rust (re-registers globally). */

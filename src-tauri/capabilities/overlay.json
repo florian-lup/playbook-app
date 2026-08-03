@@ -18,6 +18,7 @@
     "allow-set-launch-hidden",
     "allow-get-hardware-acceleration",
     "allow-set-hardware-acceleration",
+    "allow-get-applied-hardware-acceleration",
     "allow-list-monitors",
     "allow-get-overlay-monitor",
     "allow-set-overlay-monitor",

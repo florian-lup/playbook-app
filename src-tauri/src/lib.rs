@@ -14,9 +14,10 @@ use focus::{enable_overlay_focus, release_overlay_focus};
 use game::get_detected_game;
 use placement::{get_overlay_monitor, list_monitors, set_overlay_monitor};
 use settings::{
-    get_always_on_top, get_dictation_shortcut, get_hardware_acceleration, get_launch_hidden,
-    get_new_chat_shortcut, get_overlay_interactive_shortcut, get_overlay_visibility_shortcut,
-    set_always_on_top, set_hardware_acceleration, set_launch_hidden,
+    get_always_on_top, get_applied_hardware_acceleration, get_dictation_shortcut,
+    get_hardware_acceleration, get_launch_hidden, get_new_chat_shortcut,
+    get_overlay_interactive_shortcut, get_overlay_visibility_shortcut, set_always_on_top,
+    set_hardware_acceleration, set_launch_hidden,
 };
 use shortcuts::{
     set_dictation_shortcut, set_new_chat_shortcut, set_overlay_interactive_shortcut,
@@ -54,6 +55,7 @@ pub fn run() {
             set_launch_hidden,
             get_hardware_acceleration,
             set_hardware_acceleration,
+            get_applied_hardware_acceleration,
             list_monitors,
             get_overlay_monitor,
             set_overlay_monitor,

@@ -10,6 +10,8 @@
 	import * as Dialog from "$lib/components/ui/dialog/index.js";
 	import {
 		DEFAULT_SETTINGS,
+		listMonitors,
+		loadOverlayMonitor,
 		type Mode,
 		type MonitorInfo,
 		type Theme,
@@ -61,7 +63,7 @@
 		mode = $bindable<Mode>(DEFAULT_SETTINGS.mode),
 		theme = $bindable<Theme>(DEFAULT_SETTINGS.theme),
 		overlayOpacity = $bindable(DEFAULT_SETTINGS.overlayOpacity),
-		monitors = [],
+		monitors = $bindable([]),
 		overlayMonitor = $bindable(""),
 	}: {
 		soundEffects?: boolean;
@@ -90,7 +92,26 @@
 
 	function handleOpenChange(isOpen: boolean) {
 		// Reset on open so the close animation keeps the current section visible.
-		if (isOpen) activeSection = null;
+		if (isOpen) {
+			activeSection = null;
+			void refreshDisplaySettings();
+		}
+	}
+
+	/**
+	 * Rust rewrites `overlayMonitor` when the window is dragged to another
+	 * monitor, so re-fetch on open instead of trusting the mount-time value.
+	 */
+	async function refreshDisplaySettings() {
+		const [listed, selected] = await Promise.all([
+			listMonitors().catch(() => null),
+			loadOverlayMonitor().then(
+				(value) => value ?? "",
+				() => null,
+			),
+		]);
+		if (listed !== null) monitors = listed;
+		if (selected !== null) overlayMonitor = selected;
 	}
 </script>
 

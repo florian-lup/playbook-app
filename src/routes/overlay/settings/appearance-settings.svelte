@@ -30,6 +30,7 @@
 
 	let modePending = $state(false);
 	let themePending = $state(false);
+	let opacityError = $state<string | null>(null);
 
 	async function handleModeChange(checked: boolean) {
 		const next: Mode = checked ? "dark" : "light";
@@ -77,9 +78,16 @@
 	function handleOpacityChange(value: number) {
 		overlayOpacity = value;
 		applyOverlayOpacity(value);
-		void saveOverlayOpacity(value).catch(() => {
-			// Persist failed; keep the live preview the user already sees.
-		});
+		void saveOverlayOpacity(value).then(
+			() => {
+				opacityError = null;
+			},
+			() => {
+				// Keep the live preview the user already sees, but tell them
+				// the value on disk didn't change.
+				opacityError = "Couldn't save opacity — it will reset on restart.";
+			},
+		);
 	}
 </script>
 
@@ -98,6 +106,9 @@
 				if (typeof value === "number") handleOpacityChange(value);
 			}}
 		/>
+		{#if opacityError}
+			<Field.FieldError>{opacityError}</Field.FieldError>
+		{/if}
 	</Field.Field>
 
 	<Field.Field orientation="horizontal">

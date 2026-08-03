@@ -118,12 +118,33 @@ fn on_new_chat_shortcut(app: &AppHandle, _shortcut: &Shortcut, event: ShortcutEv
 
 type ShortcutHandler = fn(&AppHandle, &Shortcut, ShortcutEvent);
 
+/// Action name holding `shortcut`, if any action other than `target` uses it.
+fn conflicting_action(target: &Mutex<Option<String>>, shortcut: &str) -> Option<&'static str> {
+    let actions: [(&Mutex<Option<String>>, &'static str); 4] = [
+        (&REGISTERED_VISIBILITY_SHORTCUT, "Show / hide overlay"),
+        (&REGISTERED_INTERACTIVE_SHORTCUT, "Interactive mode"),
+        (&REGISTERED_DICTATION_SHORTCUT, "Dictation"),
+        (&REGISTERED_NEW_CHAT_SHORTCUT, "New chat"),
+    ];
+    actions.into_iter().find_map(|(registered, label)| {
+        if std::ptr::eq(registered, target) {
+            return None;
+        }
+        let current = registered.lock().ok().and_then(|guard| guard.clone())?;
+        current.eq_ignore_ascii_case(shortcut).then_some(label)
+    })
+}
+
 fn apply_shortcut(
     app: &AppHandle,
     registered: &Mutex<Option<String>>,
     shortcut: &str,
     handler: ShortcutHandler,
 ) -> Result<(), String> {
+    if let Some(action) = conflicting_action(registered, shortcut) {
+        return Err(format!("shortcut is already used by \"{action}\""));
+    }
+
     let previous = registered.lock().ok().and_then(|guard| guard.clone());
 
     if let Some(ref old) = previous {
@@ -162,8 +183,26 @@ fn remap_shortcut(
         return Err("shortcut must not be empty".into());
     }
 
+    let previous = registered.lock().ok().and_then(|guard| guard.clone());
+
     apply_shortcut(app, registered, trimmed, handler)?;
-    save(app, trimmed)?;
+
+    if let Err(err) = save(app, trimmed) {
+        // Keep the OS registration in sync with disk/UI: undo the remap.
+        match previous {
+            Some(ref old) => {
+                let _ = apply_shortcut(app, registered, old, handler);
+            }
+            None => {
+                let _ = app.global_shortcut().unregister(trimmed);
+                if let Ok(mut guard) = registered.lock() {
+                    *guard = None;
+                }
+            }
+        }
+        return Err(err);
+    }
+
     Ok(trimmed.to_string())
 }
 

@@ -1,3 +1,5 @@
+use std::sync::OnceLock;
+
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_store::StoreExt;
@@ -62,6 +64,16 @@ pub fn set_launch_hidden(app: AppHandle, value: bool) -> Result<(), String> {
 #[tauri::command]
 pub fn get_hardware_acceleration(app: AppHandle) -> bool {
     hardware_acceleration(&app)
+}
+
+/// Value actually applied to the WebView at process startup. Unlike the
+/// stored setting, this stays accurate after the overlay window is recreated
+/// mid-session, so the UI can show a correct "restart required" hint.
+#[tauri::command]
+pub fn get_applied_hardware_acceleration() -> bool {
+    *APPLIED_HARDWARE_ACCELERATION
+        .get()
+        .unwrap_or(&DEFAULT_HARDWARE_ACCELERATION)
 }
 
 /// Persist override — takes effect on the next app restart (WebView args).
@@ -130,12 +142,18 @@ pub(crate) fn hardware_acceleration(app: &AppHandle) -> bool {
     }
 }
 
+/// Hardware-acceleration value applied to WebView2 at process startup.
+static APPLIED_HARDWARE_ACCELERATION: OnceLock<bool> = OnceLock::new();
+
 /// Apply WebView2 GPU flags from the stored preference (Windows-only build).
 ///
 /// Must run before any webview is created. Changing the setting mid-session
 /// requires an app restart to take effect.
 pub(crate) fn apply_hardware_acceleration(app: &AppHandle) {
-    if hardware_acceleration(app) {
+    let enabled = hardware_acceleration(app);
+    let _ = APPLIED_HARDWARE_ACCELERATION.set(enabled);
+
+    if enabled {
         return;
     }
 
