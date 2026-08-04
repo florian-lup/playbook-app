@@ -49,14 +49,6 @@
 	--chart-4: oklch(0.371 0 0);
 	--chart-5: oklch(0.269 0 0);
 	--radius: 0.625rem;
-	--sidebar: oklch(0.985 0 0);
-	--sidebar-foreground: oklch(0.145 0 0);
-	--sidebar-primary: oklch(0.205 0 0);
-	--sidebar-primary-foreground: oklch(0.985 0 0);
-	--sidebar-accent: oklch(0.97 0 0);
-	--sidebar-accent-foreground: oklch(0.205 0 0);
-	--sidebar-border: oklch(0.922 0 0);
-	--sidebar-ring: oklch(0.708 0 0);
 }
 
 .dark,
@@ -84,14 +76,6 @@
 	--chart-3: oklch(0.439 0 0);
 	--chart-4: oklch(0.371 0 0);
 	--chart-5: oklch(0.269 0 0);
-	--sidebar: oklch(0.205 0 0);
-	--sidebar-foreground: oklch(0.985 0 0);
-	--sidebar-primary: oklch(0.488 0.243 264.376);
-	--sidebar-primary-foreground: oklch(0.985 0 0);
-	--sidebar-accent: oklch(0.269 0 0);
-	--sidebar-accent-foreground: oklch(0.985 0 0);
-	--sidebar-border: oklch(1 0 0 / 10%);
-	--sidebar-ring: oklch(0.556 0 0);
 }
 
 /* ── Cyan (gaming overlay) ───────────────────────────────────────── */
@@ -120,14 +104,6 @@
 	--chart-3: oklch(0.5 0.1 250);
 	--chart-4: oklch(0.45 0.08 190);
 	--chart-5: oklch(0.35 0.06 220);
-	--sidebar: oklch(0.975 0.01 210);
-	--sidebar-foreground: oklch(0.18 0.03 240);
-	--sidebar-primary: oklch(0.5 0.14 210);
-	--sidebar-primary-foreground: oklch(0.98 0.01 200);
-	--sidebar-accent: oklch(0.93 0.035 200);
-	--sidebar-accent-foreground: oklch(0.28 0.06 220);
-	--sidebar-border: oklch(0.9 0.025 210);
-	--sidebar-ring: oklch(0.55 0.12 210);
 }
 
 :root.dark[data-theme="cyan"] {
@@ -154,14 +130,6 @@
 	--chart-3: oklch(0.55 0.1 250);
 	--chart-4: oklch(0.7 0.1 180);
 	--chart-5: oklch(0.45 0.08 230);
-	--sidebar: oklch(0.18 0.03 240);
-	--sidebar-foreground: oklch(0.97 0.015 200);
-	--sidebar-primary: oklch(0.75 0.15 195);
-	--sidebar-primary-foreground: oklch(0.15 0.04 240);
-	--sidebar-accent: oklch(0.28 0.055 200);
-	--sidebar-accent-foreground: oklch(0.9 0.08 195);
-	--sidebar-border: oklch(0.75 0.04 210 / 14%);
-	--sidebar-ring: oklch(0.7 0.12 195);
 }
 
 /* ── Emerald (gaming overlay) ────────────────────────────────────── */
@@ -190,14 +158,6 @@
 	--chart-3: oklch(0.5 0.1 140);
 	--chart-4: oklch(0.45 0.08 190);
 	--chart-5: oklch(0.35 0.06 165);
-	--sidebar: oklch(0.975 0.012 155);
-	--sidebar-foreground: oklch(0.18 0.035 160);
-	--sidebar-primary: oklch(0.48 0.13 160);
-	--sidebar-primary-foreground: oklch(0.98 0.01 155);
-	--sidebar-accent: oklch(0.93 0.04 155);
-	--sidebar-accent-foreground: oklch(0.28 0.07 160);
-	--sidebar-border: oklch(0.9 0.03 155);
-	--sidebar-ring: oklch(0.55 0.12 160);
 }
 
 :root.dark[data-theme="emerald"] {
@@ -224,14 +184,6 @@
 	--chart-3: oklch(0.55 0.1 180);
 	--chart-4: oklch(0.7 0.1 145);
 	--chart-5: oklch(0.45 0.08 170);
-	--sidebar: oklch(0.18 0.035 160);
-	--sidebar-foreground: oklch(0.97 0.02 155);
-	--sidebar-primary: oklch(0.75 0.16 160);
-	--sidebar-primary-foreground: oklch(0.15 0.04 165);
-	--sidebar-accent: oklch(0.28 0.06 155);
-	--sidebar-accent-foreground: oklch(0.9 0.09 155);
-	--sidebar-border: oklch(0.75 0.05 155 / 14%);
-	--sidebar-ring: oklch(0.7 0.13 160);
 }
 
 /* ── Amber (gaming overlay) ──────────────────────────────────────── */
@@ -260,14 +212,6 @@
 	--chart-3: oklch(0.55 0.11 95);
 	--chart-4: oklch(0.5 0.1 40);
 	--chart-5: oklch(0.4 0.08 70);
-	--sidebar: oklch(0.975 0.015 85);
-	--sidebar-foreground: oklch(0.2 0.04 60);
-	--sidebar-primary: oklch(0.55 0.15 75);
-	--sidebar-primary-foreground: oklch(0.99 0.01 90);
-	--sidebar-accent: oklch(0.93 0.045 80);
-	--sidebar-accent-foreground: oklch(0.3 0.08 65);
-	--sidebar-border: oklch(0.9 0.035 80);
-	--sidebar-ring: oklch(0.6 0.14 75);
 }
 
 :root.dark[data-theme="amber"] {
@@ -294,14 +238,6 @@
 	--chart-3: oklch(0.6 0.11 95);
 	--chart-4: oklch(0.72 0.12 40);
 	--chart-5: oklch(0.5 0.09 70);
-	--sidebar: oklch(0.18 0.035 60);
-	--sidebar-foreground: oklch(0.97 0.02 90);
-	--sidebar-primary: oklch(0.78 0.16 80);
-	--sidebar-primary-foreground: oklch(0.18 0.05 60);
-	--sidebar-accent: oklch(0.3 0.06 75);
-	--sidebar-accent-foreground: oklch(0.92 0.1 85);
-	--sidebar-border: oklch(0.78 0.05 75 / 14%);
-	--sidebar-ring: oklch(0.75 0.14 80);
 }
 
 /* ── Rose (gaming overlay) ───────────────────────────────────────── */
@@ -330,14 +266,6 @@
 	--chart-3: oklch(0.55 0.12 30);
 	--chart-4: oklch(0.5 0.1 340);
 	--chart-5: oklch(0.4 0.08 20);
-	--sidebar: oklch(0.975 0.012 10);
-	--sidebar-foreground: oklch(0.2 0.04 15);
-	--sidebar-primary: oklch(0.52 0.18 15);
-	--sidebar-primary-foreground: oklch(0.99 0.01 10);
-	--sidebar-accent: oklch(0.93 0.04 10);
-	--sidebar-accent-foreground: oklch(0.3 0.09 15);
-	--sidebar-border: oklch(0.9 0.03 10);
-	--sidebar-ring: oklch(0.58 0.16 15);
 }
 
 :root.dark[data-theme="rose"] {
@@ -364,26 +292,10 @@
 	--chart-3: oklch(0.6 0.12 30);
 	--chart-4: oklch(0.7 0.12 340);
 	--chart-5: oklch(0.5 0.09 20);
-	--sidebar: oklch(0.18 0.035 15);
-	--sidebar-foreground: oklch(0.97 0.015 10);
-	--sidebar-primary: oklch(0.72 0.17 15);
-	--sidebar-primary-foreground: oklch(0.16 0.04 15);
-	--sidebar-accent: oklch(0.3 0.06 15);
-	--sidebar-accent-foreground: oklch(0.92 0.09 10);
-	--sidebar-border: oklch(0.78 0.05 15 / 14%);
-	--sidebar-ring: oklch(0.7 0.14 15);
 }
 
 @theme inline {
 	--font-sans: "Inter Variable", sans-serif;
-	--color-sidebar-ring: var(--sidebar-ring);
-	--color-sidebar-border: var(--sidebar-border);
-	--color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-	--color-sidebar-accent: var(--sidebar-accent);
-	--color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-	--color-sidebar-primary: var(--sidebar-primary);
-	--color-sidebar-foreground: var(--sidebar-foreground);
-	--color-sidebar: var(--sidebar);
 	--color-chart-5: var(--chart-5);
 	--color-chart-4: var(--chart-4);
 	--color-chart-3: var(--chart-3);
