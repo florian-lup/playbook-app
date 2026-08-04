@@ -3,10 +3,8 @@ use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutEvent, ShortcutState};
 
-use crate::auth::has_stored_session;
-use crate::focus::release_overlay_focus;
+use crate::overlay;
 use crate::settings::ShortcutKind;
-use crate::window::create_window;
 use crate::window_label;
 
 /// Frontend listens for these on the overlay webview.
@@ -17,10 +15,6 @@ static REGISTERED_VISIBILITY_SHORTCUT: Mutex<Option<String>> = Mutex::new(None);
 static REGISTERED_INTERACTIVE_SHORTCUT: Mutex<Option<String>> = Mutex::new(None);
 static REGISTERED_DICTATION_SHORTCUT: Mutex<Option<String>> = Mutex::new(None);
 static REGISTERED_NEW_CHAT_SHORTCUT: Mutex<Option<String>> = Mutex::new(None);
-
-/// When true, the overlay ignores cursor events (clicks pass through to the game).
-/// Default is false — interactive mode is on.
-static CLICK_THROUGH: Mutex<bool> = Mutex::new(false);
 
 type ShortcutHandler = fn(&AppHandle, &Shortcut, ShortcutEvent);
 
@@ -67,78 +61,15 @@ fn binding_for(kind: ShortcutKind) -> &'static ShortcutBinding {
         .expect("missing shortcut binding")
 }
 
-/// Hide or show the overlay window without stealing game focus.
-/// Auth is never affected. Click the overlay to interact.
-fn toggle_overlay_visibility(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window(window_label::OVERLAY) {
-        match window.is_visible() {
-            Ok(true) => {
-                // Hand focus back first: hiding a focused window lets Windows
-                // pick an arbitrary next foreground window instead of the game.
-                let _ = release_overlay_focus(app.clone());
-                let _ = window.hide();
-            }
-            Ok(false) => {
-                let _ = window.show();
-                apply_click_through_state(app);
-            }
-            Err(_) => {}
-        }
-        return;
-    }
-
-    if !has_stored_session() {
-        return;
-    }
-
-    if create_window(app, window_label::OVERLAY).is_ok() {
-        if let Some(window) = app.get_webview_window(window_label::OVERLAY) {
-            let _ = window.show();
-            apply_click_through_state(app);
-        }
-    }
-}
-
 fn on_overlay_visibility_shortcut(app: &AppHandle, _shortcut: &Shortcut, event: ShortcutEvent) {
     if event.state() == ShortcutState::Pressed {
-        toggle_overlay_visibility(app);
-    }
-}
-
-/// Apply the current click-through flag to the overlay window (if it exists).
-fn apply_click_through_state(app: &AppHandle) {
-    let Some(window) = app.get_webview_window(window_label::OVERLAY) else {
-        return;
-    };
-    let click_through = CLICK_THROUGH.lock().ok().is_some_and(|g| *g);
-    let _ = window.set_ignore_cursor_events(click_through);
-}
-
-/// Toggle interactive mode: when off, clicks pass through the overlay.
-fn toggle_overlay_interactive_mode(app: &AppHandle) {
-    let Some(window) = app.get_webview_window(window_label::OVERLAY) else {
-        return;
-    };
-
-    let next = {
-        let Ok(mut guard) = CLICK_THROUGH.lock() else {
-            return;
-        };
-        *guard = !*guard;
-        *guard
-    };
-
-    let _ = window.set_ignore_cursor_events(next);
-
-    // Click-through cannot receive mouseenter/leave — release keyboard focus to the game.
-    if next {
-        let _ = release_overlay_focus(app.clone());
+        overlay::toggle_visibility(app);
     }
 }
 
 fn on_overlay_interactive_shortcut(app: &AppHandle, _shortcut: &Shortcut, event: ShortcutEvent) {
     if event.state() == ShortcutState::Pressed {
-        toggle_overlay_interactive_mode(app);
+        overlay::toggle_interactive_mode(app);
     }
 }
 
@@ -148,7 +79,7 @@ fn emit_overlay_chat_shortcut(app: &AppHandle, event_name: &str) {
         return;
     };
     let _ = window.show();
-    apply_click_through_state(app);
+    overlay::apply_click_through_state(app);
     let _ = window.emit(event_name, ());
 }
 

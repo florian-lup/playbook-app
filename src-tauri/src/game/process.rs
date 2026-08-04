@@ -29,12 +29,10 @@ pub(crate) fn list_processes() -> Vec<RunningProcess> {
         .collect()
 }
 
-/// Launchers and crash helpers that are not the game itself.
-pub(crate) fn is_helper_process(proc: &RunningProcess) -> bool {
+/// Cross-platform crash reporters / dump helpers (often live inside the game install).
+pub(crate) fn is_crash_helper(proc: &RunningProcess) -> bool {
     let name = proc.name.to_ascii_lowercase();
     let name = name.trim_end_matches(".exe");
 
-    matches!(name, "battle.net" | "agent" | "crashpad_handler")
-        || name.contains("crashhandler")
-        || name.contains("crashreporter")
+    name == "crashpad_handler" || name.contains("crashhandler") || name.contains("crashreporter")
 }

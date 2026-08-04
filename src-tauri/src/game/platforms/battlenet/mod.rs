@@ -20,6 +20,13 @@ fn agent_dir() -> PathBuf {
         .join("Agent")
 }
 
+/// Battle.net launcher / Agent — not a game client.
+pub(crate) fn is_helper(proc: &RunningProcess) -> bool {
+    let name = proc.name.to_ascii_lowercase();
+    let name = name.trim_end_matches(".exe");
+    matches!(name, "battle.net" | "agent")
+}
+
 /// Match running processes to installed Battle.net products (Agent files loaded once).
 pub(crate) fn detect(processes: &[&RunningProcess]) -> Option<DetectedGame> {
     let products = load_installed_products();

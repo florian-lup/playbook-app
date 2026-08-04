@@ -3,7 +3,7 @@ use std::time::Duration;
 use tauri::{AppHandle, Manager, WebviewWindow, WebviewWindowBuilder};
 use tokio::sync::Mutex;
 
-use crate::{auth, placement, settings, window_label};
+use crate::{auth, overlay, settings, window_label};
 
 /// Serialize create/show/hide/close so concurrent `show_auth` / `show_overlay`
 /// invokes cannot race past the "window exists?" check and open duplicates.
@@ -76,10 +76,10 @@ fn create_window_inner(app: &AppHandle, label: &str, start_hidden: bool) -> Resu
         if let Err(err) = window.set_focusable(false) {
             eprintln!("failed to make overlay non-focusable: {err}");
         }
-        if let Err(err) = placement::apply_overlay_placement(app, &window) {
+        if let Err(err) = overlay::apply_overlay_placement(app, &window) {
             eprintln!("failed to apply overlay placement: {err}");
         }
-        placement::attach_placement_listener(&window);
+        overlay::attach_placement_listener(&window);
     }
 
     Ok(())

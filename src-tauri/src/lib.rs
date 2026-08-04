@@ -1,7 +1,6 @@
 mod auth;
-mod focus;
 mod game;
-mod placement;
+mod overlay;
 mod settings;
 mod shortcuts;
 mod tray;
@@ -9,9 +8,11 @@ mod window;
 mod window_label;
 
 use auth::{clear_session, get_session, has_stored_session, save_session};
-use focus::{enable_overlay_focus, release_overlay_focus};
 use game::get_detected_game;
-use placement::{get_overlay_monitor, list_monitors, set_overlay_monitor};
+use overlay::{
+    enable_overlay_focus, get_overlay_monitor, list_monitors, release_overlay_focus,
+    set_overlay_monitor,
+};
 use settings::{
     get_always_on_top, get_applied_hardware_acceleration, get_dictation_shortcut,
     get_hardware_acceleration, get_launch_hidden, get_new_chat_shortcut,

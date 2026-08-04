@@ -21,9 +21,10 @@ This is a Tauri 2 app: a SvelteKit frontend at the repo root and a Rust backend 
 │   ├── app.css
 │   ├── lib/
 │   │   ├── auth/         # Session, storage, window helpers, auth errors
+│   │   ├── settings/     # Frontend settings store / optimistic toggles
 │   │   ├── components/   # Shared app components ($lib/components) — used by 2+ routes
 │   │   │   └── ui/       # Generated shadcn UI primitives
-│   │   ├── hooks/        # Shared Svelte hooks ($lib/hooks)
+│   │   ├── game.ts       # Detected-game invoke helper
 │   │   ├── supabase.ts   # Supabase client
 │   │   └── utils.ts      # cn() and shared frontend helpers
 │   └── routes/           # SvelteKit file-based routes
@@ -35,16 +36,24 @@ This is a Tauri 2 app: a SvelteKit frontend at the repo root and a Rust backend 
 │       │   └── …         # Auth-only components (e.g. login-form, otp-form)
 │       └── overlay/      # Overlay window UI (tauri window label: overlay)
 │           ├── +page.svelte
-│           └── …         # Overlay-only components (e.g. menu, header)
+│           ├── chat/     # Chat UI
+│           ├── settings/ # Overlay settings panels
+│           └── …         # Overlay-only components (e.g. session-menu, game-status)
 └── src-tauri/            # Rust / Tauri backend (Cargo project)
     ├── Cargo.toml
     ├── Cargo.lock
     ├── build.rs          # tauri_build::build()
     ├── tauri.conf.json   # App config + CLI project marker
     ├── capabilities/     # Which permissions each window may use
-    │   └── default.json
+    │   ├── shared.json   # Both windows (session + show_auth / show_overlay)
+    │   ├── auth.json     # Auth-only
+    │   └── overlay.json  # Overlay-only (settings, focus, game, shortcuts, …)
     ├── permissions/      # Custom command ACL definitions (.toml)
-    │   └── auth.toml
+    │   ├── auth.toml
+    │   ├── game.toml
+    │   ├── overlay.toml  # enable/release overlay focus
+    │   ├── settings.toml # Prefs, shortcut getters, monitor list/get/set
+    │   └── shortcuts.toml # Shortcut remap setters
     ├── icons/            # Bundle icons (tauri icon / conf reference)
     └── src/
         ├── main.rs       # Desktop entry — calls playbook_app_lib::run()
@@ -52,6 +61,28 @@ This is a Tauri 2 app: a SvelteKit frontend at the repo root and a Rust backend 
         ├── tray.rs       # System tray setup
         ├── window.rs     # Window create / switch / reveal (show_auth, show_overlay)
         ├── window_label.rs
+        ├── shortcuts.rs  # Global shortcut OS binding / register / remap
+        ├── overlay/      # Overlay runtime behavior
+        │   ├── mod.rs
+        │   ├── click_through.rs
+        │   ├── focus.rs
+        │   ├── placement.rs  # Geometry (monitors, position apply)
+        │   └── visibility.rs
+        ├── settings/     # Persistence layer for settings.json
+        │   ├── mod.rs    # SETTINGS_FILE, read_bool/save_bool; re-exports
+        │   ├── prefs.rs  # Bool prefs (+ small apply for always-on-top / GPU)
+        │   ├── shortcuts.rs  # Shortcut key persistence (not OS registration)
+        │   └── placement.rs  # Monitor/position persistence (not geometry)
+        ├── game/         # Running-game detection
+        │   ├── mod.rs
+        │   ├── process.rs    # Enumerate processes; shared crash-helper filter
+        │   ├── version.rs    # PE FileVersion + patch shortening
+        │   └── platforms/
+        │       ├── mod.rs    # Compose helpers + run matchers
+        │       └── battlenet/ # Battle.net Agent product.db / aggregate
+        │           ├── mod.rs
+        │           ├── product_db.rs
+        │           └── aggregate.rs
         └── auth/         # Session keychain only
             ├── mod.rs
             └── keychain.rs
@@ -61,17 +92,19 @@ This is a Tauri 2 app: a SvelteKit frontend at the repo root and a Rust backend 
 
 - Tauri builds like a static web host: the frontend is compiled to static files first (`pnpm build` → `build/`), then the Rust project bundles them (`frontendDist` in `tauri.conf.json`).
 - `tauri.conf.json` is the main Tauri config (app id, windows, dev URL, bundle). It also marks the Rust project for the Tauri CLI. Windows use labels `auth` and `overlay` (`create: false`; Rust creates the right one at startup).
-- `capabilities/` grants permissions to windows. Custom command permissions are defined under `permissions/` (e.g. `auth.toml`) and referenced from capabilities.
+- `capabilities/` grants permissions per window (`shared`, `auth`, `overlay`). Custom command permissions live under `permissions/` and are referenced from capabilities by identifier.
 - `icons/` is the default output of `tauri icon` and is referenced from `tauri.conf.json` → `bundle` → `icon`.
 - `build.rs` runs `tauri_build::build()` for Tauri’s build system.
-- Put Rust app logic in `src-tauri/src/lib.rs` and modules split from it (`auth/`, `window.rs`, `tray.rs`). Keep `main.rs` as the thin desktop entry that calls `playbook_app_lib::run()` — that name matches `[lib.name]` in `Cargo.toml`.
+- Put Rust app logic in `src-tauri/src/lib.rs` and modules split from it. Keep `main.rs` as the thin desktop entry that calls `playbook_app_lib::run()` — that name matches `[lib.name]` in `Cargo.toml`.
+- **Persistence vs runtime:** `settings/` reads/writes `settings.json`. OS shortcut registration stays in root `shortcuts.rs`. Overlay geometry / visibility / click-through / focus live in `overlay/` (which may call into `settings/` to load or save).
+- **Game platforms:** `game/process.rs` enumerates processes and filters generic crash helpers. Each platform under `game/platforms/<name>/` owns its launcher/agent `is_helper` and `detect`; `platforms/mod.rs` unions helpers and chains matchers.
 - Frontend aliases (from `components.json`): `$lib`, `$lib/components`, `$lib/components/ui`, `$lib/hooks`, `$lib/utils`.
 
 ## Component placement
 
 SvelteKit ignores non-`+` files in route directories, so route-only UI can live next to the page that uses it.
 
-- **One route** → colocate under that route (e.g. `routes/overlay/menu.svelte`, `routes/auth/login-form.svelte`)
+- **One route** → colocate under that route (e.g. `routes/overlay/session-menu.svelte`, `routes/auth/login-form.svelte`)
 - **Two or more routes** → `$lib/components`
 - **Design-system primitives** (shadcn) → `$lib/components/ui`
 - Prefer colocating first; promote to `$lib` only when a second consumer appears
@@ -80,7 +113,8 @@ SvelteKit ignores non-`+` files in route directories, so route-only UI can live 
 
 - Frontend UI lives under `src/` (SvelteKit); native/backend logic lives under `src-tauri/`
 - New pages and layouts go in `src/routes/` — auth UI under `routes/auth/`, overlay under `routes/overlay/`
-- Route-only components colocate in that route directory; shared frontend code goes in `src/lib/` — auth helpers in `auth/`, cross-route components in `components/`, primitives in `components/ui/`, hooks in `hooks/`
-- New Tauri commands go in a Rust module under `src-tauri/src/` (prefer splitting from `lib.rs`), register them in `lib.rs` `invoke_handler`, define ACL entries in `src-tauri/permissions/`, and allow them in `src-tauri/capabilities/`
+- Route-only components colocate in that route directory; shared frontend code goes in `src/lib/` — auth helpers in `auth/`, settings helpers in `settings/`, cross-route components in `components/`, primitives in `components/ui/`
+- New Tauri commands go in a Rust module under `src-tauri/src/` (prefer splitting from `lib.rs`), register them in `lib.rs` `invoke_handler`, define ACL entries in `src-tauri/permissions/`, and allow them in the right file under `src-tauri/capabilities/`
 - Do not put business logic in `src-tauri/src/main.rs` — modify `lib.rs` or modules instead
 - Propose new subdirectories when an existing one isn't a good fit — don't force unrelated code into the wrong place
+- Keep `settings/` as the store layer; put window/OS/overlay behavior beside the feature (`window.rs`, `shortcuts.rs`, `overlay/`, `game/`)
