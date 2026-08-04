@@ -142,13 +142,14 @@ pub(crate) fn hardware_acceleration(app: &AppHandle) -> bool {
     }
 }
 
-/// Hardware-acceleration value applied to WebView2 at process startup.
+/// Hardware-acceleration value recorded at process startup (for UI restart hints).
 static APPLIED_HARDWARE_ACCELERATION: OnceLock<bool> = OnceLock::new();
 
-/// Apply WebView2 GPU flags from the stored preference (Windows-only build).
+/// Record the stored preference and, on Windows, apply WebView2 GPU flags.
 ///
 /// Must run before any webview is created. Changing the setting mid-session
-/// requires an app restart to take effect.
+/// requires an app restart to take effect. The `--disable-gpu` browser arg is
+/// WebView2-only; other platforms only update the applied-value snapshot.
 pub(crate) fn apply_hardware_acceleration(app: &AppHandle) {
     let enabled = hardware_acceleration(app);
     let _ = APPLIED_HARDWARE_ACCELERATION.set(enabled);
@@ -158,6 +159,7 @@ pub(crate) fn apply_hardware_acceleration(app: &AppHandle) {
     }
 
     // WebView2 reads this when the browser environment is created.
+    #[cfg(windows)]
     std::env::set_var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--disable-gpu");
 }
 

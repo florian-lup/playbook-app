@@ -1,6 +1,6 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
-  "identifier": "default",
+  "identifier": "shared",
   "description": "Shared capability for auth and overlay windows",
   "windows": [
     "auth",
@@ -8,12 +8,10 @@
   ],
   "permissions": [
     "core:default",
-    "opener:default",
     "allow-save-session",
     "allow-clear-session",
     "allow-get-session",
     "allow-show-auth",
-    "allow-show-overlay",
-    "process:default"
+    "allow-show-overlay"
   ]
 }

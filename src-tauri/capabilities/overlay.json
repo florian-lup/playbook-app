@@ -1,13 +1,14 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "overlay",
-  "description": "Overlay-only: settings, autostart, always-on-top, game detection, shortcut remap",
+  "description": "Overlay-only: settings, autostart, always-on-top, game detection, shortcut remap, app exit/relaunch",
   "windows": [
     "overlay"
   ],
   "permissions": [
     "store:default",
     "autostart:default",
+    "process:default",
     "core:window:allow-set-always-on-top",
     "allow-enable-overlay-focus",
     "allow-release-overlay-focus",

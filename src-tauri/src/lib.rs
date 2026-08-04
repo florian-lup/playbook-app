@@ -24,7 +24,6 @@ use shortcuts::{
     set_overlay_visibility_shortcut,
 };
 
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let mut builder = tauri::Builder::default()
         .plugin(tauri_plugin_store::Builder::new().build())

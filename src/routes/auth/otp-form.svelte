@@ -3,26 +3,22 @@
 	import * as Card from "$lib/components/ui/card/index.js";
 	import * as Field from "$lib/components/ui/field/index.js";
 	import * as InputOTP from "$lib/components/ui/input-otp/index.js";
-	import { cn } from "$lib/utils.js";
 	import { errorMessage } from "$lib/auth/errors";
 	import {
 		OTP_EXPIRY_SECONDS,
 		sendEmailOtp,
 		verifyEmailOtp,
 	} from "$lib/auth/session";
-	import type { ComponentProps } from "svelte";
 
 	let {
 		email,
 		expiresAt = $bindable(),
 		onback,
-		class: className,
-		...restProps
 	}: {
 		email: string;
 		expiresAt: number;
 		onback: () => void;
-	} & ComponentProps<typeof Card.Root> = $props();
+	} = $props();
 
 	const id = $props.id();
 
@@ -81,10 +77,7 @@
 	}
 </script>
 
-<Card.Root
-	class={cn("w-full max-w-sm bg-background/70 ring-0", className)}
-	{...restProps}
->
+<Card.Root class="w-full max-w-sm bg-background/70 ring-0">
 	<Card.Header>
 		<Card.Title>Enter verification code</Card.Title>
 		<Card.Description>

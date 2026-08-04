@@ -11,20 +11,13 @@ use crate::game::DetectedGame;
 use aggregate::{load_display_names, resolve_name};
 use product_db::{load_installed_products, path_under_install, InstalledProduct};
 
-/// `%ProgramData%\Battle.net\Agent` (Windows) — shared by product.db / aggregate.json.
+/// `%ProgramData%\Battle.net\Agent` — shared by product.db / aggregate.json.
 fn agent_dir() -> PathBuf {
-    #[cfg(windows)]
-    {
-        std::env::var_os("PROGRAMDATA")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| PathBuf::from(r"C:\ProgramData"))
-            .join("Battle.net")
-            .join("Agent")
-    }
-    #[cfg(not(windows))]
-    {
-        PathBuf::from("/ProgramData/Battle.net/Agent")
-    }
+    std::env::var_os("PROGRAMDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(r"C:\ProgramData"))
+        .join("Battle.net")
+        .join("Agent")
 }
 
 /// Match running processes to installed Battle.net products (Agent files loaded once).
