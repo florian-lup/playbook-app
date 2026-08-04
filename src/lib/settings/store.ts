@@ -76,19 +76,36 @@ function getStore(): Promise<Store> {
 	return storePromise;
 }
 
-export async function loadSoundEffects(): Promise<boolean> {
+/** Read a JS-store key; missing/invalid values and store failures fall back to `fallback`. */
+async function loadStoreValue<T>(
+	key: string,
+	fallback: T,
+	parse: (value: unknown) => T | null,
+): Promise<T> {
 	try {
 		const store = await getStore();
-		const value = await store.get<boolean>("soundEffects");
-		return typeof value === "boolean" ? value : DEFAULT_SETTINGS.soundEffects;
+		const value = await store.get<unknown>(key);
+		return parse(value) ?? fallback;
 	} catch {
-		return DEFAULT_SETTINGS.soundEffects;
+		return fallback;
 	}
 }
 
-export async function saveSoundEffects(value: boolean): Promise<void> {
+async function saveStoreValue(key: string, value: unknown): Promise<void> {
 	const store = await getStore();
-	await store.set("soundEffects", value);
+	await store.set(key, value);
+}
+
+export async function loadSoundEffects(): Promise<boolean> {
+	return loadStoreValue(
+		"soundEffects",
+		DEFAULT_SETTINGS.soundEffects,
+		(value) => (typeof value === "boolean" ? value : null),
+	);
+}
+
+export async function saveSoundEffects(value: boolean): Promise<void> {
+	await saveStoreValue("soundEffects", value);
 }
 
 function parseMode(value: unknown): Mode | null {
@@ -101,18 +118,11 @@ export function applyMode(mode: Mode): void {
 }
 
 export async function loadMode(): Promise<Mode> {
-	try {
-		const store = await getStore();
-		const value = await store.get<string>("mode");
-		return parseMode(value) ?? DEFAULT_SETTINGS.mode;
-	} catch {
-		return DEFAULT_SETTINGS.mode;
-	}
+	return loadStoreValue("mode", DEFAULT_SETTINGS.mode, parseMode);
 }
 
 export async function saveMode(value: Mode): Promise<void> {
-	const store = await getStore();
-	await store.set("mode", value);
+	await saveStoreValue("mode", value);
 }
 
 function parseTheme(value: unknown): Theme | null {
@@ -128,18 +138,11 @@ export function applyTheme(theme: Theme): void {
 }
 
 export async function loadTheme(): Promise<Theme> {
-	try {
-		const store = await getStore();
-		const value = await store.get<string>("theme");
-		return parseTheme(value) ?? DEFAULT_SETTINGS.theme;
-	} catch {
-		return DEFAULT_SETTINGS.theme;
-	}
+	return loadStoreValue("theme", DEFAULT_SETTINGS.theme, parseTheme);
 }
 
 export async function saveTheme(value: Theme): Promise<void> {
-	const store = await getStore();
-	await store.set("theme", value);
+	await saveStoreValue("theme", value);
 }
 
 /** Set `--overlay-opacity` on `<html>` (percent, consumed by `.overlay-panel`). */
@@ -152,21 +155,15 @@ export function applyOverlayOpacity(value: number): void {
 }
 
 export async function loadOverlayOpacity(): Promise<number> {
-	try {
-		const store = await getStore();
-		const value = await store.get<number>("overlayOpacity");
-		return typeof value === "number"
-			? clampOverlayOpacity(value)
-			: DEFAULT_SETTINGS.overlayOpacity;
-	} catch {
-		return DEFAULT_SETTINGS.overlayOpacity;
-	}
+	return loadStoreValue(
+		"overlayOpacity",
+		DEFAULT_SETTINGS.overlayOpacity,
+		(value) => (typeof value === "number" ? clampOverlayOpacity(value) : null),
+	);
 }
 
 export async function saveOverlayOpacity(value: number): Promise<void> {
-	const clamped = clampOverlayOpacity(value);
-	const store = await getStore();
-	await store.set("overlayOpacity", clamped);
+	await saveStoreValue("overlayOpacity", clampOverlayOpacity(value));
 }
 
 /**
@@ -215,12 +212,24 @@ export async function setAutoLaunch(value: boolean): Promise<void> {
 }
 
 /** Stored override, else Rust default. Falls back to the default on failure. */
-export async function loadAlwaysOnTop(): Promise<boolean> {
+async function loadRustBool(
+	command: string,
+	fallback: boolean,
+): Promise<boolean> {
 	try {
-		return await invoke<boolean>("get_always_on_top");
+		return await invoke<boolean>(command);
 	} catch {
-		return DEFAULT_SETTINGS.alwaysOnTop;
+		return fallback;
 	}
+}
+
+async function setRustBool(command: string, value: boolean): Promise<void> {
+	await invoke(command, { value });
+}
+
+/** Stored override, else Rust default. Falls back to the default on failure. */
+export async function loadAlwaysOnTop(): Promise<boolean> {
+	return loadRustBool("get_always_on_top", DEFAULT_SETTINGS.alwaysOnTop);
 }
 
 /** Apply always-on-top to the current window without rewriting the store. */
@@ -230,35 +239,30 @@ export async function applyAlwaysOnTop(value: boolean): Promise<void> {
 
 /** Persist via Rust and apply to the overlay window. */
 export async function setAlwaysOnTop(value: boolean): Promise<void> {
-	await invoke("set_always_on_top", { value });
+	await setRustBool("set_always_on_top", value);
 }
 
 /** Stored override, else Rust default. Falls back to the default on failure. */
 export async function loadLaunchHidden(): Promise<boolean> {
-	try {
-		return await invoke<boolean>("get_launch_hidden");
-	} catch {
-		return DEFAULT_SETTINGS.launchHidden;
-	}
+	return loadRustBool("get_launch_hidden", DEFAULT_SETTINGS.launchHidden);
 }
 
 /** Persist via Rust — takes effect on the next cold launch of the overlay. */
 export async function setLaunchHidden(value: boolean): Promise<void> {
-	await invoke("set_launch_hidden", { value });
+	await setRustBool("set_launch_hidden", value);
 }
 
 /** Stored override, else Rust default. Falls back to the default on failure. */
 export async function loadHardwareAcceleration(): Promise<boolean> {
-	try {
-		return await invoke<boolean>("get_hardware_acceleration");
-	} catch {
-		return DEFAULT_SETTINGS.hardwareAcceleration;
-	}
+	return loadRustBool(
+		"get_hardware_acceleration",
+		DEFAULT_SETTINGS.hardwareAcceleration,
+	);
 }
 
 /** Persist via Rust — takes effect on the next app restart. */
 export async function setHardwareAcceleration(value: boolean): Promise<void> {
-	await invoke("set_hardware_acceleration", { value });
+	await setRustBool("set_hardware_acceleration", value);
 }
 
 /**
@@ -266,11 +270,10 @@ export async function setHardwareAcceleration(value: boolean): Promise<void> {
  * after the overlay window is recreated mid-session, unlike the stored value.
  */
 export async function loadAppliedHardwareAcceleration(): Promise<boolean> {
-	try {
-		return await invoke<boolean>("get_applied_hardware_acceleration");
-	} catch {
-		return DEFAULT_SETTINGS.hardwareAcceleration;
-	}
+	return loadRustBool(
+		"get_applied_hardware_acceleration",
+		DEFAULT_SETTINGS.hardwareAcceleration,
+	);
 }
 
 export type MonitorInfo = {
@@ -294,64 +297,86 @@ export async function setOverlayMonitor(name: string | null): Promise<void> {
 	await invoke("set_overlay_monitor", { name });
 }
 
+type ShortcutId = keyof typeof DEFAULT_SHORTCUTS;
+
+const SHORTCUT_COMMANDS: Record<
+	ShortcutId,
+	{ readonly get: string; readonly set: string }
+> = {
+	overlayVisibility: {
+		get: "get_overlay_visibility_shortcut",
+		set: "set_overlay_visibility_shortcut",
+	},
+	overlayInteractive: {
+		get: "get_overlay_interactive_shortcut",
+		set: "set_overlay_interactive_shortcut",
+	},
+	dictation: {
+		get: "get_dictation_shortcut",
+		set: "set_dictation_shortcut",
+	},
+	newChat: {
+		get: "get_new_chat_shortcut",
+		set: "set_new_chat_shortcut",
+	},
+};
+
+/** Stored override, else Rust default. Falls back to the default on failure. */
+async function loadShortcut(id: ShortcutId): Promise<string> {
+	try {
+		return await invoke<string>(SHORTCUT_COMMANDS[id].get);
+	} catch {
+		return DEFAULT_SHORTCUTS[id];
+	}
+}
+
+/** Remap a global shortcut via Rust (re-registers with the OS). */
+async function setShortcut(id: ShortcutId, shortcut: string): Promise<string> {
+	return invoke<string>(SHORTCUT_COMMANDS[id].set, { shortcut });
+}
+
 /** Stored override, else Rust default. Falls back to the default on failure. */
 export async function loadOverlayVisibilityShortcut(): Promise<string> {
-	try {
-		return await invoke<string>("get_overlay_visibility_shortcut");
-	} catch {
-		return DEFAULT_SHORTCUTS.overlayVisibility;
-	}
+	return loadShortcut("overlayVisibility");
 }
 
 /** Remap the always-on show/hide shortcut via Rust (re-registers globally). */
 export async function setOverlayVisibilityShortcut(
 	shortcut: string,
 ): Promise<string> {
-	return invoke<string>("set_overlay_visibility_shortcut", { shortcut });
+	return setShortcut("overlayVisibility", shortcut);
 }
 
 /** Stored override, else Rust default. Falls back to the default on failure. */
 export async function loadOverlayInteractiveShortcut(): Promise<string> {
-	try {
-		return await invoke<string>("get_overlay_interactive_shortcut");
-	} catch {
-		return DEFAULT_SHORTCUTS.overlayInteractive;
-	}
+	return loadShortcut("overlayInteractive");
 }
 
 /** Remap the interactive-mode shortcut via Rust (re-registers globally). */
 export async function setOverlayInteractiveShortcut(
 	shortcut: string,
 ): Promise<string> {
-	return invoke<string>("set_overlay_interactive_shortcut", { shortcut });
+	return setShortcut("overlayInteractive", shortcut);
 }
 
 /** Stored override, else Rust default. Falls back to the default on failure. */
 export async function loadDictationShortcut(): Promise<string> {
-	try {
-		return await invoke<string>("get_dictation_shortcut");
-	} catch {
-		return DEFAULT_SHORTCUTS.dictation;
-	}
+	return loadShortcut("dictation");
 }
 
 /** Remap the dictation toggle shortcut via Rust (re-registers globally). */
 export async function setDictationShortcut(shortcut: string): Promise<string> {
-	return invoke<string>("set_dictation_shortcut", { shortcut });
+	return setShortcut("dictation", shortcut);
 }
 
 /** Stored override, else Rust default. Falls back to the default on failure. */
 export async function loadNewChatShortcut(): Promise<string> {
-	try {
-		return await invoke<string>("get_new_chat_shortcut");
-	} catch {
-		return DEFAULT_SHORTCUTS.newChat;
-	}
+	return loadShortcut("newChat");
 }
 
 /** Remap the new-chat shortcut via Rust (re-registers globally). */
 export async function setNewChatShortcut(shortcut: string): Promise<string> {
-	return invoke<string>("set_new_chat_shortcut", { shortcut });
+	return setShortcut("newChat", shortcut);
 }
 
 /**
