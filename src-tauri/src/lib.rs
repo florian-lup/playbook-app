@@ -85,18 +85,7 @@ pub fn run() {
 
             #[cfg(desktop)]
             {
-                if let Err(err) = shortcuts::register_overlay_visibility_shortcut(app.handle()) {
-                    eprintln!("failed to register overlay visibility shortcut: {err}");
-                }
-                if let Err(err) = shortcuts::register_overlay_interactive_shortcut(app.handle()) {
-                    eprintln!("failed to register overlay interactive shortcut: {err}");
-                }
-                if let Err(err) = shortcuts::register_dictation_shortcut(app.handle()) {
-                    eprintln!("failed to register dictation shortcut: {err}");
-                }
-                if let Err(err) = shortcuts::register_new_chat_shortcut(app.handle()) {
-                    eprintln!("failed to register new-chat shortcut: {err}");
-                }
+                shortcuts::register_all(app.handle());
             }
 
             Ok(())

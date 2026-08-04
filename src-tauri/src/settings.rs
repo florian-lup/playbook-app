@@ -26,6 +26,44 @@ const DEFAULT_OVERLAY_INTERACTIVE_SHORTCUT: &str = "Shift+Space";
 const DEFAULT_DICTATION_SHORTCUT: &str = "Control+Shift+Space";
 const DEFAULT_NEW_CHAT_SHORTCUT: &str = "Control+Shift+N";
 
+/// Identifies one of the remappable global shortcuts in the settings store.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ShortcutKind {
+    OverlayVisibility,
+    OverlayInteractive,
+    Dictation,
+    NewChat,
+}
+
+impl ShortcutKind {
+    const fn key(self) -> &'static str {
+        match self {
+            Self::OverlayVisibility => OVERLAY_VISIBILITY_KEY,
+            Self::OverlayInteractive => OVERLAY_INTERACTIVE_KEY,
+            Self::Dictation => DICTATION_KEY,
+            Self::NewChat => NEW_CHAT_KEY,
+        }
+    }
+
+    const fn default(self) -> &'static str {
+        match self {
+            Self::OverlayVisibility => DEFAULT_OVERLAY_VISIBILITY_SHORTCUT,
+            Self::OverlayInteractive => DEFAULT_OVERLAY_INTERACTIVE_SHORTCUT,
+            Self::Dictation => DEFAULT_DICTATION_SHORTCUT,
+            Self::NewChat => DEFAULT_NEW_CHAT_SHORTCUT,
+        }
+    }
+
+    /// Stored override, else default.
+    pub(crate) fn load(self, app: &AppHandle) -> String {
+        read_shortcut(app, self.key(), self.default())
+    }
+
+    pub(crate) fn save(self, app: &AppHandle, shortcut: &str) -> Result<(), String> {
+        save_shortcut(app, self.key(), shortcut)
+    }
+}
+
 /// Absolute physical outer position of the overlay window.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub struct OverlayPosition {
@@ -86,25 +124,25 @@ pub fn set_hardware_acceleration(app: AppHandle, value: bool) -> Result<(), Stri
 /// Stored override, else default.
 #[tauri::command]
 pub fn get_overlay_visibility_shortcut(app: AppHandle) -> String {
-    overlay_visibility_shortcut(&app)
+    ShortcutKind::OverlayVisibility.load(&app)
 }
 
 /// Stored override, else default.
 #[tauri::command]
 pub fn get_overlay_interactive_shortcut(app: AppHandle) -> String {
-    overlay_interactive_shortcut(&app)
+    ShortcutKind::OverlayInteractive.load(&app)
 }
 
 /// Stored override, else default.
 #[tauri::command]
 pub fn get_dictation_shortcut(app: AppHandle) -> String {
-    dictation_shortcut(&app)
+    ShortcutKind::Dictation.load(&app)
 }
 
 /// Stored override, else default.
 #[tauri::command]
 pub fn get_new_chat_shortcut(app: AppHandle) -> String {
-    new_chat_shortcut(&app)
+    ShortcutKind::NewChat.load(&app)
 }
 
 /// Read the overlay always-on-top preference from the shared settings store.
@@ -145,56 +183,6 @@ pub(crate) fn apply_hardware_acceleration(app: &AppHandle) {
     // WebView2 reads this when the browser environment is created.
     #[cfg(windows)]
     std::env::set_var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--disable-gpu");
-}
-
-/// Read `shortcuts.overlayVisibility` from the shared settings store.
-pub(crate) fn overlay_visibility_shortcut(app: &AppHandle) -> String {
-    read_shortcut(
-        app,
-        OVERLAY_VISIBILITY_KEY,
-        DEFAULT_OVERLAY_VISIBILITY_SHORTCUT,
-    )
-}
-
-pub(crate) fn save_overlay_visibility_shortcut(
-    app: &AppHandle,
-    shortcut: &str,
-) -> Result<(), String> {
-    save_shortcut(app, OVERLAY_VISIBILITY_KEY, shortcut)
-}
-
-/// Read `shortcuts.overlayInteractive` from the shared settings store.
-pub(crate) fn overlay_interactive_shortcut(app: &AppHandle) -> String {
-    read_shortcut(
-        app,
-        OVERLAY_INTERACTIVE_KEY,
-        DEFAULT_OVERLAY_INTERACTIVE_SHORTCUT,
-    )
-}
-
-pub(crate) fn save_overlay_interactive_shortcut(
-    app: &AppHandle,
-    shortcut: &str,
-) -> Result<(), String> {
-    save_shortcut(app, OVERLAY_INTERACTIVE_KEY, shortcut)
-}
-
-/// Read `shortcuts.dictation` from the shared settings store.
-pub(crate) fn dictation_shortcut(app: &AppHandle) -> String {
-    read_shortcut(app, DICTATION_KEY, DEFAULT_DICTATION_SHORTCUT)
-}
-
-pub(crate) fn save_dictation_shortcut(app: &AppHandle, shortcut: &str) -> Result<(), String> {
-    save_shortcut(app, DICTATION_KEY, shortcut)
-}
-
-/// Read `shortcuts.newChat` from the shared settings store.
-pub(crate) fn new_chat_shortcut(app: &AppHandle) -> String {
-    read_shortcut(app, NEW_CHAT_KEY, DEFAULT_NEW_CHAT_SHORTCUT)
-}
-
-pub(crate) fn save_new_chat_shortcut(app: &AppHandle, shortcut: &str) -> Result<(), String> {
-    save_shortcut(app, NEW_CHAT_KEY, shortcut)
 }
 
 fn read_shortcut(app: &AppHandle, key: &str, default: &str) -> String {
