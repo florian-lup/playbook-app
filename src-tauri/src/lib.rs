@@ -5,12 +5,10 @@ mod placement;
 mod settings;
 mod shortcuts;
 mod tray;
+mod window;
 mod window_label;
 
-use auth::{
-    clear_session, create_window, get_session, has_stored_session, save_session, show_auth,
-    show_overlay,
-};
+use auth::{clear_session, get_session, has_stored_session, save_session};
 use focus::{enable_overlay_focus, release_overlay_focus};
 use game::get_detected_game;
 use placement::{get_overlay_monitor, list_monitors, set_overlay_monitor};
@@ -24,6 +22,7 @@ use shortcuts::{
     set_dictation_shortcut, set_new_chat_shortcut, set_overlay_interactive_shortcut,
     set_overlay_visibility_shortcut,
 };
+use window::{create_window, show_auth, show_overlay};
 
 pub fn run() {
     let mut builder = tauri::Builder::default()

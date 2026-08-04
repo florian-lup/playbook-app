@@ -3,9 +3,10 @@ use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutEvent, ShortcutState};
 
-use crate::auth::{create_window, has_stored_session};
+use crate::auth::has_stored_session;
 use crate::focus::release_overlay_focus;
 use crate::settings::ShortcutKind;
+use crate::window::create_window;
 use crate::window_label;
 
 /// Frontend listens for these on the overlay webview.

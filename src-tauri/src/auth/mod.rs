@@ -1,11 +1,7 @@
 mod keychain;
-mod window;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-
-pub(crate) use window::{create_window, try_reveal_window};
-pub use window::{show_auth, show_overlay};
 
 /// Supabase Auth [`Session`](https://github.com/supabase/supabase-js/blob/master/packages/core/auth-js/src/lib/types.ts)
 /// — snake_case so the JS client can pass the session object through unchanged.

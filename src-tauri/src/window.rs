@@ -3,7 +3,7 @@ use std::time::Duration;
 use tauri::{AppHandle, Manager, WebviewWindow, WebviewWindowBuilder};
 use tokio::sync::Mutex;
 
-use crate::{placement, settings, window_label};
+use crate::{auth, placement, settings, window_label};
 
 /// Serialize create/show/hide/close so concurrent `show_auth` / `show_overlay`
 /// invokes cannot race past the "window exists?" check and open duplicates.
@@ -124,7 +124,7 @@ pub async fn show_auth(app: AppHandle) -> Result<(), String> {
 
 #[tauri::command]
 pub async fn show_overlay(app: AppHandle) -> Result<(), String> {
-    if !super::has_stored_session() {
+    if !auth::has_stored_session() {
         return Err("cannot show overlay without a stored session".into());
     }
     switch_to(app, window_label::OVERLAY, window_label::AUTH).await

@@ -50,10 +50,11 @@ This is a Tauri 2 app: a SvelteKit frontend at the repo root and a Rust backend 
         ├── main.rs       # Desktop entry — calls playbook_app_lib::run()
         ├── lib.rs        # Builder, plugins, invoke handlers, setup
         ├── tray.rs       # System tray setup
-        └── auth/         # Session keychain + window commands
+        ├── window.rs     # Window create / switch / reveal (show_auth, show_overlay)
+        ├── window_label.rs
+        └── auth/         # Session keychain only
             ├── mod.rs
-            ├── keychain.rs
-            └── window.rs
+            └── keychain.rs
 ```
 
 ## How the parts fit together
@@ -63,7 +64,7 @@ This is a Tauri 2 app: a SvelteKit frontend at the repo root and a Rust backend 
 - `capabilities/` grants permissions to windows. Custom command permissions are defined under `permissions/` (e.g. `auth.toml`) and referenced from capabilities.
 - `icons/` is the default output of `tauri icon` and is referenced from `tauri.conf.json` → `bundle` → `icon`.
 - `build.rs` runs `tauri_build::build()` for Tauri’s build system.
-- Put Rust app logic in `src-tauri/src/lib.rs` and modules split from it (`auth/`, `tray.rs`). Keep `main.rs` as the thin desktop entry that calls `playbook_app_lib::run()` — that name matches `[lib.name]` in `Cargo.toml`.
+- Put Rust app logic in `src-tauri/src/lib.rs` and modules split from it (`auth/`, `window.rs`, `tray.rs`). Keep `main.rs` as the thin desktop entry that calls `playbook_app_lib::run()` — that name matches `[lib.name]` in `Cargo.toml`.
 - Frontend aliases (from `components.json`): `$lib`, `$lib/components`, `$lib/components/ui`, `$lib/hooks`, `$lib/utils`.
 
 ## Component placement

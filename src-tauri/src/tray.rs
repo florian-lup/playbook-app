@@ -4,7 +4,7 @@ use tauri::{
     AppHandle, Manager,
 };
 
-use crate::auth::try_reveal_window;
+use crate::window::try_reveal_window;
 use crate::window_label;
 
 const WINDOW_LABELS: [&str; 2] = [window_label::OVERLAY, window_label::AUTH];
