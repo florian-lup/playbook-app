@@ -23,16 +23,11 @@ pub struct MonitorInfo {
 pub fn list_monitors(app: AppHandle) -> Result<Vec<MonitorInfo>, String> {
     let monitors = app.available_monitors().map_err(|e| e.to_string())?;
     let primary = app.primary_monitor().map_err(|e| e.to_string())?;
-    let primary_name = primary.as_ref().and_then(|m| m.name().cloned());
 
     let mut result = Vec::with_capacity(monitors.len().max(1));
 
     if let Some(ref primary_mon) = primary {
-        result.push(MonitorInfo {
-            name: primary_name.clone(),
-            label: "Primary".to_string(),
-            is_primary: true,
-        });
+        result.push(monitor_info(primary_mon, 0, true));
 
         for (index, monitor) in monitors.iter().enumerate() {
             if is_same_monitor(monitor, primary_mon) {
