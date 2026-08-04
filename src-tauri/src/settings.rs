@@ -109,38 +109,21 @@ pub fn get_new_chat_shortcut(app: AppHandle) -> String {
 
 /// Read the overlay always-on-top preference from the shared settings store.
 pub(crate) fn always_on_top(app: &AppHandle) -> bool {
-    let Ok(store) = app.store(SETTINGS_FILE) else {
-        return DEFAULT_ALWAYS_ON_TOP;
-    };
-
-    match store.get(ALWAYS_ON_TOP_KEY) {
-        Some(value) => value.as_bool().unwrap_or(DEFAULT_ALWAYS_ON_TOP),
-        None => DEFAULT_ALWAYS_ON_TOP,
-    }
+    read_bool(app, ALWAYS_ON_TOP_KEY, DEFAULT_ALWAYS_ON_TOP)
 }
 
 /// Whether the overlay should start hidden on cold launch.
 pub(crate) fn launch_hidden(app: &AppHandle) -> bool {
-    let Ok(store) = app.store(SETTINGS_FILE) else {
-        return DEFAULT_LAUNCH_HIDDEN;
-    };
-
-    match store.get(LAUNCH_HIDDEN_KEY) {
-        Some(value) => value.as_bool().unwrap_or(DEFAULT_LAUNCH_HIDDEN),
-        None => DEFAULT_LAUNCH_HIDDEN,
-    }
+    read_bool(app, LAUNCH_HIDDEN_KEY, DEFAULT_LAUNCH_HIDDEN)
 }
 
 /// Whether the webview should use GPU / hardware acceleration (default on).
 pub(crate) fn hardware_acceleration(app: &AppHandle) -> bool {
-    let Ok(store) = app.store(SETTINGS_FILE) else {
-        return DEFAULT_HARDWARE_ACCELERATION;
-    };
-
-    match store.get(HARDWARE_ACCELERATION_KEY) {
-        Some(value) => value.as_bool().unwrap_or(DEFAULT_HARDWARE_ACCELERATION),
-        None => DEFAULT_HARDWARE_ACCELERATION,
-    }
+    read_bool(
+        app,
+        HARDWARE_ACCELERATION_KEY,
+        DEFAULT_HARDWARE_ACCELERATION,
+    )
 }
 
 /// Hardware-acceleration value recorded at process startup (for UI restart hints).
@@ -279,6 +262,17 @@ pub(crate) fn save_overlay_position(
     store.set(OVERLAY_POSITION_KEY, value);
     store.save().map_err(|e| e.to_string())?;
     Ok(())
+}
+
+fn read_bool(app: &AppHandle, key: &str, default: bool) -> bool {
+    let Ok(store) = app.store(SETTINGS_FILE) else {
+        return default;
+    };
+
+    match store.get(key) {
+        Some(value) => value.as_bool().unwrap_or(default),
+        None => default,
+    }
 }
 
 fn save_bool(app: &AppHandle, key: &str, value: bool) -> Result<(), String> {
