@@ -6,8 +6,7 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutEvent, S
 use crate::auth::{create_window, has_stored_session};
 use crate::focus::release_overlay_focus;
 use crate::settings;
-
-const OVERLAY_LABEL: &str = "overlay";
+use crate::window_label;
 
 /// Frontend listens for these on the overlay webview.
 const DICTATION_EVENT: &str = "shortcut-dictation";
@@ -25,7 +24,7 @@ static CLICK_THROUGH: Mutex<bool> = Mutex::new(false);
 /// Hide or show the overlay window without stealing game focus.
 /// Auth is never affected. Click the overlay to interact.
 fn toggle_overlay_visibility(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window(OVERLAY_LABEL) {
+    if let Some(window) = app.get_webview_window(window_label::OVERLAY) {
         match window.is_visible() {
             Ok(true) => {
                 // Hand focus back first: hiding a focused window lets Windows
@@ -46,8 +45,8 @@ fn toggle_overlay_visibility(app: &AppHandle) {
         return;
     }
 
-    if create_window(app, OVERLAY_LABEL).is_ok() {
-        if let Some(window) = app.get_webview_window(OVERLAY_LABEL) {
+    if create_window(app, window_label::OVERLAY).is_ok() {
+        if let Some(window) = app.get_webview_window(window_label::OVERLAY) {
             let _ = window.show();
             apply_click_through_state(app);
         }
@@ -62,7 +61,7 @@ fn on_overlay_visibility_shortcut(app: &AppHandle, _shortcut: &Shortcut, event: 
 
 /// Apply the current click-through flag to the overlay window (if it exists).
 fn apply_click_through_state(app: &AppHandle) {
-    let Some(window) = app.get_webview_window(OVERLAY_LABEL) else {
+    let Some(window) = app.get_webview_window(window_label::OVERLAY) else {
         return;
     };
     let click_through = CLICK_THROUGH.lock().ok().is_some_and(|g| *g);
@@ -71,7 +70,7 @@ fn apply_click_through_state(app: &AppHandle) {
 
 /// Toggle interactive mode: when off, clicks pass through the overlay.
 fn toggle_overlay_interactive_mode(app: &AppHandle) {
-    let Some(window) = app.get_webview_window(OVERLAY_LABEL) else {
+    let Some(window) = app.get_webview_window(window_label::OVERLAY) else {
         return;
     };
 
@@ -99,7 +98,7 @@ fn on_overlay_interactive_shortcut(app: &AppHandle, _shortcut: &Shortcut, event:
 
 /// Show the overlay (if present) and notify the frontend to handle a chat action.
 fn emit_overlay_chat_shortcut(app: &AppHandle, event_name: &str) {
-    let Some(window) = app.get_webview_window(OVERLAY_LABEL) else {
+    let Some(window) = app.get_webview_window(window_label::OVERLAY) else {
         return;
     };
     let _ = window.show();

@@ -8,13 +8,13 @@ use std::sync::Mutex;
 
 use tauri::{AppHandle, Manager, WebviewWindow};
 
-const OVERLAY_LABEL: &str = "overlay";
+use crate::window_label;
 
 /// Previous foreground window (raw HWND) before the overlay took focus.
 static PREV_FOREGROUND: Mutex<Option<isize>> = Mutex::new(None);
 
 fn overlay_window(app: &AppHandle) -> Result<WebviewWindow, String> {
-    app.get_webview_window(OVERLAY_LABEL)
+    app.get_webview_window(window_label::OVERLAY)
         .ok_or_else(|| "overlay window not found".into())
 }
 

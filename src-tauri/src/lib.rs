@@ -5,6 +5,7 @@ mod placement;
 mod settings;
 mod shortcuts;
 mod tray;
+mod window_label;
 
 use auth::{
     clear_session, create_window, get_session, has_stored_session, save_session, show_auth,
@@ -76,9 +77,9 @@ pub fn run() {
             settings::apply_hardware_acceleration(app.handle());
 
             let label = if has_stored_session() {
-                "overlay"
+                window_label::OVERLAY
             } else {
-                "auth"
+                window_label::AUTH
             };
             create_window(app.handle(), label)?;
 

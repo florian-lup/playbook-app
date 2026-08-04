@@ -5,8 +5,8 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager, Monitor, PhysicalPosition, WebviewWindow, WindowEvent};
 
 use crate::settings;
+use crate::window_label;
 
-const OVERLAY_LABEL: &str = "overlay";
 const MOVE_SAVE_DEBOUNCE_MS: u64 = 150;
 
 #[derive(Debug, Clone, Serialize)]
@@ -64,7 +64,7 @@ pub fn get_overlay_monitor(app: AppHandle) -> Option<String> {
 pub fn set_overlay_monitor(app: AppHandle, name: Option<String>) -> Result<(), String> {
     settings::save_overlay_monitor(&app, name.as_deref())?;
 
-    let Some(window) = app.get_webview_window(OVERLAY_LABEL) else {
+    let Some(window) = app.get_webview_window(window_label::OVERLAY) else {
         return Ok(());
     };
 

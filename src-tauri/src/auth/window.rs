@@ -3,10 +3,7 @@ use std::time::Duration;
 use tauri::{AppHandle, Manager, WebviewWindow, WebviewWindowBuilder};
 use tokio::sync::Mutex;
 
-use crate::{placement, settings};
-
-const AUTH_LABEL: &str = "auth";
-const OVERLAY_LABEL: &str = "overlay";
+use crate::{placement, settings, window_label};
 
 /// Serialize create/show/hide/close so concurrent `show_auth` / `show_overlay`
 /// invokes cannot race past the "window exists?" check and open duplicates.
@@ -35,7 +32,7 @@ fn show_window(window: &WebviewWindow, focus: bool) -> Result<(), String> {
 }
 
 fn should_focus(label: &str) -> bool {
-    label != OVERLAY_LABEL
+    label != window_label::OVERLAY
 }
 
 /// Best-effort unminimize + show (tray / single-instance). Overlay stays unfocused.
@@ -52,7 +49,7 @@ pub(crate) fn create_window(app: &AppHandle, label: &str) -> Result<(), String> 
     let config = window_config(app, label)?;
     let mut builder = WebviewWindowBuilder::from_config(app, &config).map_err(|e| e.to_string())?;
 
-    if label == OVERLAY_LABEL {
+    if label == window_label::OVERLAY {
         // Never steal game focus on create (startup, shortcut, post-auth).
         // `launchHidden` only affects cold start; switch_to shows after create.
         builder = builder
@@ -63,7 +60,7 @@ pub(crate) fn create_window(app: &AppHandle, label: &str) -> Result<(), String> 
 
     let window = builder.build().map_err(|e| e.to_string())?;
 
-    if label == OVERLAY_LABEL {
+    if label == window_label::OVERLAY {
         // Start in the released state: the overlay only becomes focusable on
         // hover (enable_overlay_focus), so a click before the first mouseenter
         // can never steal game focus.
@@ -122,7 +119,7 @@ async fn switch_to(app: AppHandle, open_label: &str, close_label: &str) -> Resul
 
 #[tauri::command]
 pub async fn show_auth(app: AppHandle) -> Result<(), String> {
-    switch_to(app, AUTH_LABEL, OVERLAY_LABEL).await
+    switch_to(app, window_label::AUTH, window_label::OVERLAY).await
 }
 
 #[tauri::command]
@@ -130,5 +127,5 @@ pub async fn show_overlay(app: AppHandle) -> Result<(), String> {
     if !super::has_stored_session() {
         return Err("cannot show overlay without a stored session".into());
     }
-    switch_to(app, OVERLAY_LABEL, AUTH_LABEL).await
+    switch_to(app, window_label::OVERLAY, window_label::AUTH).await
 }

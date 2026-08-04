@@ -4,6 +4,8 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_store::StoreExt;
 
+use crate::window_label;
+
 const SETTINGS_FILE: &str = "settings.json";
 const ALWAYS_ON_TOP_KEY: &str = "alwaysOnTop";
 const LAUNCH_HIDDEN_KEY: &str = "launchHidden";
@@ -15,7 +17,6 @@ const DICTATION_KEY: &str = "dictation";
 const NEW_CHAT_KEY: &str = "newChat";
 const OVERLAY_MONITOR_KEY: &str = "overlayMonitor";
 const OVERLAY_POSITION_KEY: &str = "overlayPosition";
-const OVERLAY_LABEL: &str = "overlay";
 
 const DEFAULT_ALWAYS_ON_TOP: bool = true;
 const DEFAULT_LAUNCH_HIDDEN: bool = false;
@@ -42,7 +43,7 @@ pub fn get_always_on_top(app: AppHandle) -> bool {
 #[tauri::command]
 pub fn set_always_on_top(app: AppHandle, value: bool) -> Result<(), String> {
     save_bool(&app, ALWAYS_ON_TOP_KEY, value)?;
-    if let Some(window) = app.get_webview_window(OVERLAY_LABEL) {
+    if let Some(window) = app.get_webview_window(window_label::OVERLAY) {
         window.set_always_on_top(value).map_err(|e| e.to_string())?;
     }
     Ok(())
