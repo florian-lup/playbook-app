@@ -42,6 +42,12 @@ pub(crate) fn try_reveal_window(window: &WebviewWindow) {
 }
 
 pub(crate) fn create_window(app: &AppHandle, label: &str) -> Result<(), String> {
+    create_window_inner(app, label, false)
+}
+
+/// `start_hidden`: build the webview invisible so a slow create (WebView2) does
+/// not flash beside the window we are about to close. Caller must `show` it.
+fn create_window_inner(app: &AppHandle, label: &str, start_hidden: bool) -> Result<(), String> {
     if app.get_webview_window(label).is_some() {
         return Ok(());
     }
@@ -52,10 +58,13 @@ pub(crate) fn create_window(app: &AppHandle, label: &str) -> Result<(), String> 
     if label == window_label::OVERLAY {
         // Never steal game focus on create (startup, shortcut, post-auth).
         // `launchHidden` only affects cold start; switch_to shows after create.
+        let visible = !start_hidden && !settings::launch_hidden(app);
         builder = builder
             .always_on_top(settings::always_on_top(app))
             .focused(false)
-            .visible(!settings::launch_hidden(app));
+            .visible(visible);
+    } else if start_hidden {
+        builder = builder.visible(false);
     }
 
     let window = builder.build().map_err(|e| e.to_string())?;
@@ -79,21 +88,21 @@ pub(crate) fn create_window(app: &AppHandle, label: &str) -> Result<(), String> 
 async fn switch_to(app: AppHandle, open_label: &str, close_label: &str) -> Result<(), String> {
     let guard = WINDOW_SWITCH_LOCK.lock().await;
 
-    // Create/show the target first so the UI can switch before the caller goes away.
-    if let Some(window) = app.get_webview_window(open_label) {
-        show_window(&window, should_focus(open_label))?;
-    } else {
-        create_window(&app, open_label)?;
-        // Explicit show so launch-hidden does not apply to post-auth / intentional opens.
-        if let Some(window) = app.get_webview_window(open_label) {
-            show_window(&window, should_focus(open_label))?;
-        }
+    // Warm the target while still hidden so a cold WebView create cannot sit
+    // on screen next to the outgoing window (sign-out recreate is the slow path).
+    if app.get_webview_window(open_label).is_none() {
+        create_window_inner(&app, open_label, true)?;
     }
 
     let to_close = app.get_webview_window(close_label);
     if let Some(ref window) = to_close {
-        // Hide (don't destroy) so the invoke response can still reach the caller.
+        // Hide first so an always-on-top overlay cannot linger above auth.
+        // Keep the webview alive briefly so the invoke response can still land.
         window.hide().map_err(|e| e.to_string())?;
+    }
+
+    if let Some(window) = app.get_webview_window(open_label) {
+        show_window(&window, should_focus(open_label))?;
     }
 
     drop(guard);
