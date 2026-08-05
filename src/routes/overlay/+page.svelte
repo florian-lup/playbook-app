@@ -19,6 +19,7 @@
 		isEditableElement,
 		releaseOverlayFocus,
 	} from "./focus";
+	import HelpDialog from "./help/help-dialog.svelte";
 	import SessionMenu from "./session-menu.svelte";
 	import SettingsDialog from "./settings/settings-dialog.svelte";
 	import GameStatus from "./game-status.svelte";
@@ -130,6 +131,7 @@
 					<SquarePenIcon />
 				</Button>
 				<SettingsDialog />
+				<HelpDialog />
 				<SessionMenu onerror={chat.setError} />
 				<div
 					data-tauri-drag-region

@@ -5,6 +5,8 @@ alwaysApply: false
 
 # Project Structure
 
+**Keep this file in sync.** Whenever you add, remove, rename, or relocate modules, routes, or major files, update this document in the same change (tree, “How the parts fit together”, and Rules as needed).
+
 This is a Tauri 2 app: a SvelteKit frontend at the repo root and a Rust backend in `src-tauri/`.
 
 ```
@@ -25,6 +27,7 @@ This is a Tauri 2 app: a SvelteKit frontend at the repo root and a Rust backend 
 │   │   │   ├── persistence.ts      # JS settings.json access only (getStore / load/save)
 │   │   │   ├── appearance.ts       # Mode, theme, overlay opacity
 │   │   │   ├── system.ts           # Sound, autostart, always-on-top, launch-hidden
+│   │   │   ├── onboarding.ts       # First-run help dialog completed flag
 │   │   │   ├── monitors.ts         # Display picker invokes
 │   │   │   ├── shortcuts.ts        # Shortcut remaps + accelerator helpers
 │   │   │   ├── session.ts          # Dialog-open prefetch snapshots (anti-flicker)
@@ -53,6 +56,8 @@ This is a Tauri 2 app: a SvelteKit frontend at the repo root and a Rust backend 
 │           │   ├── appearance-settings.svelte
 │           │   ├── system-settings.svelte
 │           │   └── shortcuts-settings.svelte
+│           ├── help/     # First-run / header help dialog (overlay only)
+│           │   └── help-dialog.svelte
 │           └── …         # Overlay-only components (e.g. session-menu, game-status)
 └── src-tauri/            # Rust / Tauri backend (Cargo project)
     ├── Cargo.toml
@@ -115,8 +120,9 @@ This is a Tauri 2 app: a SvelteKit frontend at the repo root and a Rust backend 
 - `build.rs` runs `tauri_build::build()` for Tauri’s build system.
 - Put Rust app logic in `src-tauri/src/lib.rs` and modules split from it. Keep `main.rs` as the thin desktop entry that calls `playbook_app_lib::run()` — that name matches `[lib.name]` in `Cargo.toml`.
 - **Features own their settings (Rust):** `settings_store.rs` only provides generic typed access to the `settings.json` store (`read_value` / `save_value` plus bool convenience wrappers). Each feature owns its keys, defaults, and get/set commands (`shortcuts/`, `overlay/prefs.rs`, `overlay/placement.rs`) — persist and apply live together beside the feature.
-- **Features own their settings (frontend):** `src/lib/settings/persistence.ts` only knows how to open the JS `settings.json` store. Domain modules own defaults and load/save (`appearance.ts`, `system.ts`, `monitors.ts`, `shortcuts.ts`). Import from the domain module — no barrel re-export of everything.
+- **Features own their settings (frontend):** `src/lib/settings/persistence.ts` only knows how to open the JS `settings.json` store. Domain modules own defaults and load/save (`appearance.ts`, `system.ts`, `onboarding.ts`, `monitors.ts`, `shortcuts.ts`). Import from the domain module — no barrel re-export of everything.
 - **Settings UI owns its state:** `settings-dialog.svelte` is category navigation only. Each pane (`appearance-settings`, `system-settings`, `shortcuts-settings`) loads and owns its own values; do not lift settings into `overlay/+page.svelte` or prop-drill through the dialog. `session.ts` prefetches snapshots when the dialog opens so panes can mount without painting defaults (anti-flicker); invalidate a section’s snapshot when its pane unmounts.
+- **Help dialog owns first-run state:** `help/help-dialog.svelte` is overlay-only (not auth). It owns open state, auto-opens when `onboardingCompleted` is missing/false, and marks completed on any close. Mount it from `overlay/+page.svelte` like Settings — do not grow the page with help content.
 - **Window dependencies flow one way:** `window.rs` is label-agnostic plumbing (build from config, show, switch). `overlay/create.rs` wraps it with overlay behavior (no focus steal, prefs, placement). `overlay` may depend on `window`, never the reverse.
 - **Mutable runtime state is Tauri managed state** (`.manage(...)` in `lib.rs`, `app.state::<T>()` at use sites): registered shortcuts, click-through flag, previous-foreground HWND. Do not add `static Mutex` globals.
 - **Game platforms:** `game/process.rs` enumerates processes and filters generic crash helpers. Each platform under `game/platforms/<name>/` owns its launcher/agent `is_helper` and `detect`; `platforms/mod.rs` unions helpers and chains matchers.
@@ -133,6 +139,7 @@ SvelteKit ignores non-`+` files in route directories, so route-only UI can live 
 
 ## Rules
 
+- **Always update this file** when the project structure changes (new/removed/renamed modules, routes, or major files) — same change as the code
 - Frontend UI lives under `src/` (SvelteKit); native/backend logic lives under `src-tauri/`
 - New pages and layouts go in `src/routes/` — auth UI under `routes/auth/`, overlay under `routes/overlay/`
 - Route-only components colocate in that route directory; shared frontend code goes in `src/lib/` — auth helpers in `auth/`, settings helpers in `settings/` (by domain), cross-route components in `components/`, primitives in `components/ui/`
@@ -140,7 +147,8 @@ SvelteKit ignores non-`+` files in route directories, so route-only UI can live 
 - Do not put business logic in `src-tauri/src/main.rs` — modify `lib.rs` or modules instead
 - Propose new subdirectories when an existing one isn't a good fit — don't force unrelated code into the wrong place
 - Keep `settings_store.rs` as store access only; a feature's keys, defaults, and commands live with the feature (`shortcuts/`, `overlay/`, `game/`)
-- Keep `src/lib/settings/persistence.ts` as JS store access only; a frontend settings domain's defaults and load/save live in its own module (`appearance.ts`, `system.ts`, `monitors.ts`, `shortcuts.ts`)
+- Keep `src/lib/settings/persistence.ts` as JS store access only; a frontend settings domain's defaults and load/save live in its own module (`appearance.ts`, `system.ts`, `onboarding.ts`, `monitors.ts`, `shortcuts.ts`)
 - Keep overlay settings state in the settings panes (and `session.ts` for dialog-open prefetch); do not accumulate settings `$state` / `bind:` props on `overlay/+page.svelte`
+- Keep overlay help/first-run UI in `routes/overlay/help/help-dialog.svelte` and its flag in `onboarding.ts`; do not grow `overlay/+page.svelte` with help content
 - Keep overlay chat conversation state in `routes/overlay/chat/chat.svelte.ts` (`Chat` class); do not grow `overlay/+page.svelte` with coach/send/reply logic
 - Keep `window.rs` free of overlay-specific logic; overlay window behavior belongs in `overlay/`
