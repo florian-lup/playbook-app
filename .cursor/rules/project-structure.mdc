@@ -57,22 +57,21 @@ This is a Tauri 2 app: a SvelteKit frontend at the repo root and a Rust backend 
     ├── icons/            # Bundle icons (tauri icon / conf reference)
     └── src/
         ├── main.rs       # Desktop entry — calls playbook_app_lib::run()
-        ├── lib.rs        # Builder, plugins, invoke handlers, setup
+        ├── lib.rs        # Builder, plugins, managed state, invoke handlers, setup
         ├── tray.rs       # System tray setup
-        ├── window.rs     # Window create / switch / reveal (show_auth, show_overlay)
+        ├── window.rs     # Generic window plumbing: build from config, show, switch (show_auth)
         ├── window_label.rs
-        ├── shortcuts.rs  # Global shortcut OS binding / register / remap
-        ├── overlay/      # Overlay runtime behavior
+        ├── settings_store.rs  # settings.json store access only (SETTINGS_FILE, read_bool/save_bool)
+        ├── shortcuts.rs  # Global shortcuts: kinds, persistence, OS register / remap
+        ├── hardware_acceleration.rs  # GPU pref + WebView2 flags
+        ├── overlay/      # Overlay feature (owns its settings keys)
         │   ├── mod.rs
+        │   ├── create.rs     # Overlay window creation + show_overlay
         │   ├── click_through.rs
         │   ├── focus.rs
-        │   ├── placement.rs  # Geometry (monitors, position apply)
+        │   ├── placement.rs  # Monitor/position persistence + geometry apply
+        │   ├── prefs.rs      # always-on-top / launch-hidden (persist + apply)
         │   └── visibility.rs
-        ├── settings/     # Persistence layer for settings.json
-        │   ├── mod.rs    # SETTINGS_FILE, read_bool/save_bool; re-exports
-        │   ├── prefs.rs  # Bool prefs (+ small apply for always-on-top / GPU)
-        │   ├── shortcuts.rs  # Shortcut key persistence (not OS registration)
-        │   └── placement.rs  # Monitor/position persistence (not geometry)
         ├── game/         # Running-game detection
         │   ├── mod.rs
         │   ├── process.rs    # Enumerate processes; shared crash-helper filter
@@ -96,7 +95,9 @@ This is a Tauri 2 app: a SvelteKit frontend at the repo root and a Rust backend 
 - `icons/` is the default output of `tauri icon` and is referenced from `tauri.conf.json` → `bundle` → `icon`.
 - `build.rs` runs `tauri_build::build()` for Tauri’s build system.
 - Put Rust app logic in `src-tauri/src/lib.rs` and modules split from it. Keep `main.rs` as the thin desktop entry that calls `playbook_app_lib::run()` — that name matches `[lib.name]` in `Cargo.toml`.
-- **Persistence vs runtime:** `settings/` reads/writes `settings.json`. OS shortcut registration stays in root `shortcuts.rs`. Overlay geometry / visibility / click-through / focus live in `overlay/` (which may call into `settings/` to load or save).
+- **Features own their settings:** `settings_store.rs` only knows how to open the `settings.json` store. Each feature owns its keys, defaults, and get/set commands (`shortcuts.rs`, `hardware_acceleration.rs`, `overlay/prefs.rs`, `overlay/placement.rs`) — persist and apply live together beside the feature.
+- **Window dependencies flow one way:** `window.rs` is label-agnostic plumbing (build from config, show, switch). `overlay/create.rs` wraps it with overlay behavior (no focus steal, prefs, placement). `overlay` may depend on `window`, never the reverse.
+- **Mutable runtime state is Tauri managed state** (`.manage(...)` in `lib.rs`, `app.state::<T>()` at use sites): registered shortcuts, click-through flag, previous-foreground HWND, applied hardware acceleration. Do not add `static Mutex` globals.
 - **Game platforms:** `game/process.rs` enumerates processes and filters generic crash helpers. Each platform under `game/platforms/<name>/` owns its launcher/agent `is_helper` and `detect`; `platforms/mod.rs` unions helpers and chains matchers.
 - Frontend aliases (from `components.json`): `$lib`, `$lib/components`, `$lib/components/ui`, `$lib/hooks`, `$lib/utils`.
 
@@ -117,4 +118,5 @@ SvelteKit ignores non-`+` files in route directories, so route-only UI can live 
 - New Tauri commands go in a Rust module under `src-tauri/src/` (prefer splitting from `lib.rs`), register them in `lib.rs` `invoke_handler`, define ACL entries in `src-tauri/permissions/`, and allow them in the right file under `src-tauri/capabilities/`
 - Do not put business logic in `src-tauri/src/main.rs` — modify `lib.rs` or modules instead
 - Propose new subdirectories when an existing one isn't a good fit — don't force unrelated code into the wrong place
-- Keep `settings/` as the store layer; put window/OS/overlay behavior beside the feature (`window.rs`, `shortcuts.rs`, `overlay/`, `game/`)
+- Keep `settings_store.rs` as store access only; a feature's keys, defaults, and commands live with the feature (`shortcuts.rs`, `hardware_acceleration.rs`, `overlay/`, `game/`)
+- Keep `window.rs` free of overlay-specific logic; overlay window behavior belongs in `overlay/`

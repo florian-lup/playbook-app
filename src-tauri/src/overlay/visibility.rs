@@ -1,10 +1,10 @@
 use tauri::{AppHandle, Manager};
 
 use crate::auth::has_stored_session;
-use crate::window::create_window;
 use crate::window_label;
 
 use super::click_through::apply_click_through_state;
+use super::create::create_overlay_window;
 use super::focus::release_overlay_focus;
 
 /// Hide or show the overlay window without stealing game focus.
@@ -31,7 +31,7 @@ pub(crate) fn toggle_visibility(app: &AppHandle) {
         return;
     }
 
-    if create_window(app, window_label::OVERLAY).is_ok() {
+    if create_overlay_window(app, false).is_ok() {
         if let Some(window) = app.get_webview_window(window_label::OVERLAY) {
             let _ = window.show();
             apply_click_through_state(app);

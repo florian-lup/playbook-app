@@ -11,7 +11,9 @@ use tauri::{AppHandle, Manager, WebviewWindow};
 use crate::window_label;
 
 /// Previous foreground window (raw HWND) before the overlay took focus.
-static PREV_FOREGROUND: Mutex<Option<isize>> = Mutex::new(None);
+/// Managed state.
+#[derive(Default)]
+pub(crate) struct PrevForeground(Mutex<Option<isize>>);
 
 fn overlay_window(app: &AppHandle) -> Result<WebviewWindow, String> {
     app.get_webview_window(window_label::OVERLAY)
@@ -19,7 +21,7 @@ fn overlay_window(app: &AppHandle) -> Result<WebviewWindow, String> {
 }
 
 #[cfg(windows)]
-fn capture_previous_foreground() {
+fn capture_previous_foreground(app: &AppHandle) {
     use windows::Win32::System::Threading::GetCurrentProcessId;
     use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
 
@@ -35,9 +37,10 @@ fn capture_previous_foreground() {
         return;
     }
 
-    if let Ok(mut guard) = PREV_FOREGROUND.lock() {
+    let state = app.state::<PrevForeground>();
+    if let Ok(mut guard) = state.0.lock() {
         *guard = Some(foreground.0 as isize);
-    }
+    };
 }
 
 /// Give foreground + keyboard to another process's window.
@@ -108,7 +111,9 @@ fn restore_previous_foreground(overlay: &WebviewWindow) -> Result<(), String> {
 
     // Take (not just read) so a consumed handle can't be replayed by a later
     // release that never went through a fresh capture.
-    let saved = PREV_FOREGROUND
+    let state = overlay.state::<PrevForeground>();
+    let saved = state
+        .0
         .lock()
         .ok()
         .and_then(|mut guard| guard.take())
@@ -135,7 +140,7 @@ pub fn enable_overlay_focus(app: AppHandle) -> Result<(), String> {
     let window = overlay_window(&app)?;
 
     #[cfg(windows)]
-    capture_previous_foreground();
+    capture_previous_foreground(&app);
 
     window.set_focusable(true).map_err(|e| e.to_string())?;
     Ok(())

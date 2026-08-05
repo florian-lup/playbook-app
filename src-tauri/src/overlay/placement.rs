@@ -1,13 +1,26 @@
+//! Overlay placement: monitor/position persistence and geometry apply.
+
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, Monitor, PhysicalPosition, WebviewWindow, WindowEvent};
+use tauri_plugin_store::StoreExt;
 
-use crate::settings;
+use crate::settings_store::SETTINGS_FILE;
 use crate::window_label;
 
+const OVERLAY_MONITOR_KEY: &str = "overlayMonitor";
+const OVERLAY_POSITION_KEY: &str = "overlayPosition";
+
 const MOVE_SAVE_DEBOUNCE_MS: u64 = 150;
+
+/// Absolute physical outer position of the overlay window.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+struct OverlayPosition {
+    x: i32,
+    y: i32,
+}
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -51,13 +64,13 @@ pub fn list_monitors(app: AppHandle) -> Result<Vec<MonitorInfo>, String> {
 /// Stored overlay monitor preference (`None` = primary).
 #[tauri::command]
 pub fn get_overlay_monitor(app: AppHandle) -> Option<String> {
-    settings::overlay_monitor(&app)
+    stored_monitor(&app)
 }
 
 /// Persist the target monitor, center the overlay on it immediately, and save position.
 #[tauri::command]
 pub fn set_overlay_monitor(app: AppHandle, name: Option<String>) -> Result<(), String> {
-    settings::save_overlay_monitor(&app, name.as_deref())?;
+    save_monitor(&app, name.as_deref())?;
 
     let Some(window) = app.get_webview_window(window_label::OVERLAY) else {
         return Ok(());
@@ -70,11 +83,11 @@ pub fn set_overlay_monitor(app: AppHandle, name: Option<String>) -> Result<(), S
 }
 
 /// Place the overlay from saved settings (position first, else center on target monitor).
-pub(crate) fn apply_overlay_placement(
+pub(super) fn apply_overlay_placement(
     app: &AppHandle,
     window: &WebviewWindow,
 ) -> Result<(), String> {
-    if let Some(pos) = settings::overlay_position(app) {
+    if let Some(pos) = stored_position(app) {
         if position_on_any_monitor(app, pos)? {
             window
                 .set_position(PhysicalPosition::new(pos.x, pos.y))
@@ -83,14 +96,14 @@ pub(crate) fn apply_overlay_placement(
         }
     }
 
-    let monitor = resolve_target_monitor(app, settings::overlay_monitor(app).as_deref())?;
+    let monitor = resolve_target_monitor(app, stored_monitor(app).as_deref())?;
     center_on_monitor(window, &monitor)?;
     save_current_placement(app, window)?;
     Ok(())
 }
 
 /// Debounced `Moved` listener — persists outer position and detected monitor.
-pub(crate) fn attach_placement_listener(window: &WebviewWindow) {
+pub(super) fn attach_placement_listener(window: &WebviewWindow) {
     let app = window.app_handle().clone();
     let label = window.label().to_string();
     let pending: Arc<Mutex<Option<tauri::async_runtime::JoinHandle<()>>>> =
@@ -119,6 +132,58 @@ pub(crate) fn attach_placement_listener(window: &WebviewWindow) {
         }));
     });
 }
+
+// --- Persistence (settings.json) ---
+
+/// Preferred overlay monitor name (`None` = primary).
+fn stored_monitor(app: &AppHandle) -> Option<String> {
+    let Ok(store) = app.store(SETTINGS_FILE) else {
+        return None;
+    };
+
+    match store.get(OVERLAY_MONITOR_KEY) {
+        Some(value) if value.is_null() => None,
+        Some(value) => value.as_str().filter(|s| !s.is_empty()).map(str::to_string),
+        None => None,
+    }
+}
+
+fn save_monitor(app: &AppHandle, name: Option<&str>) -> Result<(), String> {
+    let store = app.store(SETTINGS_FILE).map_err(|e| e.to_string())?;
+    match name {
+        Some(name) if !name.is_empty() => {
+            store.set(
+                OVERLAY_MONITOR_KEY,
+                serde_json::Value::String(name.to_string()),
+            );
+        }
+        _ => {
+            store.set(OVERLAY_MONITOR_KEY, serde_json::Value::Null);
+        }
+    }
+    store.save().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// Last known physical outer position (`None` if never saved).
+fn stored_position(app: &AppHandle) -> Option<OverlayPosition> {
+    let Ok(store) = app.store(SETTINGS_FILE) else {
+        return None;
+    };
+
+    let value = store.get(OVERLAY_POSITION_KEY)?;
+    serde_json::from_value(value).ok()
+}
+
+fn save_position(app: &AppHandle, position: OverlayPosition) -> Result<(), String> {
+    let store = app.store(SETTINGS_FILE).map_err(|e| e.to_string())?;
+    let value = serde_json::to_value(position).map_err(|e| e.to_string())?;
+    store.set(OVERLAY_POSITION_KEY, value);
+    store.save().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+// --- Geometry helpers ---
 
 fn monitor_info(monitor: &Monitor, index: usize, is_primary: bool) -> MonitorInfo {
     let name = monitor.name().cloned();
@@ -171,10 +236,7 @@ fn monitor_contains_point(monitor: &Monitor, x: i32, y: i32) -> bool {
     x >= pos.x && x < right && y >= pos.y && y < bottom
 }
 
-fn position_on_any_monitor(
-    app: &AppHandle,
-    pos: settings::OverlayPosition,
-) -> Result<bool, String> {
+fn position_on_any_monitor(app: &AppHandle, pos: OverlayPosition) -> Result<bool, String> {
     let monitors = app.available_monitors().map_err(|e| e.to_string())?;
     Ok(monitors
         .iter()
@@ -197,7 +259,7 @@ fn save_current_placement(app: &AppHandle, window: &WebviewWindow) -> Result<(),
     let center_x = pos.x + (size.width as i32) / 2;
     let center_y = pos.y + (size.height as i32) / 2;
 
-    settings::save_overlay_position(app, settings::OverlayPosition { x: pos.x, y: pos.y })?;
+    save_position(app, OverlayPosition { x: pos.x, y: pos.y })?;
 
     let monitors = app.available_monitors().map_err(|e| e.to_string())?;
     let primary = app.primary_monitor().map_err(|e| e.to_string())?;
@@ -219,6 +281,6 @@ fn save_current_placement(app: &AppHandle, window: &WebviewWindow) -> Result<(),
         None => None,
     };
 
-    settings::save_overlay_monitor(app, monitor_name.as_deref())?;
+    save_monitor(app, monitor_name.as_deref())?;
     Ok(())
 }

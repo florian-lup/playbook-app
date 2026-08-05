@@ -1,7 +1,8 @@
 mod auth;
 mod game;
+mod hardware_acceleration;
 mod overlay;
-mod settings;
+mod settings_store;
 mod shortcuts;
 mod tray;
 mod window;
@@ -9,26 +10,27 @@ mod window_label;
 
 use auth::{clear_session, get_session, has_stored_session, save_session};
 use game::get_detected_game;
-use overlay::{
-    enable_overlay_focus, get_overlay_monitor, list_monitors, release_overlay_focus,
-    set_overlay_monitor,
+use hardware_acceleration::{
+    get_applied_hardware_acceleration, get_hardware_acceleration, set_hardware_acceleration,
 };
-use settings::{
-    get_always_on_top, get_applied_hardware_acceleration, get_dictation_shortcut,
-    get_hardware_acceleration, get_launch_hidden, get_new_chat_shortcut,
-    get_overlay_interactive_shortcut, get_overlay_visibility_shortcut, set_always_on_top,
-    set_hardware_acceleration, set_launch_hidden,
+use overlay::{
+    enable_overlay_focus, get_always_on_top, get_launch_hidden, get_overlay_monitor, list_monitors,
+    release_overlay_focus, set_always_on_top, set_launch_hidden, set_overlay_monitor, show_overlay,
 };
 use shortcuts::{
-    set_dictation_shortcut, set_new_chat_shortcut, set_overlay_interactive_shortcut,
-    set_overlay_visibility_shortcut,
+    get_dictation_shortcut, get_new_chat_shortcut, get_overlay_interactive_shortcut,
+    get_overlay_visibility_shortcut, set_dictation_shortcut, set_new_chat_shortcut,
+    set_overlay_interactive_shortcut, set_overlay_visibility_shortcut,
 };
-use window::{create_window, show_auth, show_overlay};
+use window::show_auth;
 
 pub fn run() {
     let mut builder = tauri::Builder::default()
         .plugin(tauri_plugin_store::Builder::new().build())
-        .plugin(tauri_plugin_process::init());
+        .plugin(tauri_plugin_process::init())
+        .manage(shortcuts::RegisteredShortcuts::default())
+        .manage(overlay::ClickThrough::default())
+        .manage(overlay::PrevForeground::default());
 
     #[cfg(desktop)]
     {
@@ -74,14 +76,13 @@ pub fn run() {
             tray::setup(app)?;
 
             // WebView GPU flags must be set before any window is created.
-            settings::apply_hardware_acceleration(app.handle());
+            hardware_acceleration::apply_hardware_acceleration(app.handle());
 
-            let label = if has_stored_session() {
-                window_label::OVERLAY
+            if has_stored_session() {
+                overlay::create_overlay_window(app.handle(), false)?;
             } else {
-                window_label::AUTH
-            };
-            create_window(app.handle(), label)?;
+                window::create_window(app.handle(), window_label::AUTH)?;
+            }
 
             #[cfg(desktop)]
             {
