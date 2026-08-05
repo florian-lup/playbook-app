@@ -23,9 +23,7 @@ import {
 } from "$lib/settings/shortcuts";
 import {
 	loadAlwaysOnTop,
-	loadAppliedHardwareAcceleration,
 	loadAutoLaunch,
-	loadHardwareAcceleration,
 	loadLaunchHidden,
 	loadSoundEffects,
 } from "$lib/settings/system";
@@ -40,8 +38,6 @@ export type SystemSnapshot = {
 	soundEffects: boolean;
 	alwaysOnTop: boolean;
 	launchHidden: boolean;
-	hardwareAcceleration: boolean;
-	appliedHardwareAcceleration: boolean;
 	autoLaunch: boolean;
 	monitors: MonitorInfo[];
 	overlayMonitor: string;
@@ -72,8 +68,6 @@ async function loadSystemSnapshot(): Promise<SystemSnapshot> {
 		soundEffects,
 		alwaysOnTop,
 		launchHidden,
-		hardwareAcceleration,
-		appliedHardwareAcceleration,
 		autoLaunch,
 		monitors,
 		selectedMonitor,
@@ -81,8 +75,6 @@ async function loadSystemSnapshot(): Promise<SystemSnapshot> {
 		loadSoundEffects(),
 		loadAlwaysOnTop(),
 		loadLaunchHidden(),
-		loadHardwareAcceleration(),
-		loadAppliedHardwareAcceleration(),
 		loadAutoLaunch(),
 		listMonitors().catch(() => [] as MonitorInfo[]),
 		loadOverlayMonitor().catch(() => null),
@@ -91,8 +83,6 @@ async function loadSystemSnapshot(): Promise<SystemSnapshot> {
 		soundEffects,
 		alwaysOnTop,
 		launchHidden,
-		hardwareAcceleration,
-		appliedHardwareAcceleration,
 		autoLaunch,
 		monitors,
 		overlayMonitor: selectedMonitor ?? "",

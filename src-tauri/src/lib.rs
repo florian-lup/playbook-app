@@ -1,6 +1,5 @@
 mod auth;
 mod game;
-mod hardware_acceleration;
 mod overlay;
 mod settings_store;
 mod shortcuts;
@@ -10,9 +9,6 @@ mod window_label;
 
 use auth::{clear_session, get_session, has_stored_session, save_session};
 use game::get_detected_game;
-use hardware_acceleration::{
-    get_applied_hardware_acceleration, get_hardware_acceleration, set_hardware_acceleration,
-};
 use overlay::{
     enable_overlay_focus, get_always_on_top, get_launch_hidden, get_overlay_monitor, list_monitors,
     release_overlay_focus, set_always_on_top, set_launch_hidden, set_overlay_monitor, show_overlay,
@@ -55,9 +51,6 @@ pub fn run() {
             set_always_on_top,
             get_launch_hidden,
             set_launch_hidden,
-            get_hardware_acceleration,
-            set_hardware_acceleration,
-            get_applied_hardware_acceleration,
             list_monitors,
             get_overlay_monitor,
             set_overlay_monitor,
@@ -74,9 +67,6 @@ pub fn run() {
         ])
         .setup(|app| {
             tray::setup(app)?;
-
-            // WebView GPU flags must be set before any window is created.
-            hardware_acceleration::apply_hardware_acceleration(app.handle());
 
             if has_stored_session() {
                 overlay::create_overlay_window(app.handle(), false)?;

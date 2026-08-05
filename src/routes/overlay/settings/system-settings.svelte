@@ -19,7 +19,6 @@
 		saveSoundEffects,
 		setAlwaysOnTop,
 		setAutoLaunch,
-		setHardwareAcceleration,
 		setLaunchHidden,
 	} from "$lib/settings/system";
 	import { cn } from "$lib/utils.js";
@@ -28,8 +27,6 @@
 	let soundEffects = $state(false);
 	let alwaysOnTop = $state(false);
 	let launchHidden = $state(false);
-	let hardwareAcceleration = $state(false);
-	let appliedHardwareAcceleration = $state(false);
 	let autoLaunch = $state(false);
 	let monitors = $state<MonitorInfo[]>([]);
 	let overlayMonitor = $state("");
@@ -37,7 +34,6 @@
 	let soundEffectsPending = $state(false);
 	let alwaysOnTopPending = $state(false);
 	let launchHiddenPending = $state(false);
-	let hardwareAccelerationPending = $state(false);
 	let autoLaunchPending = $state(false);
 	let displayPending = $state(false);
 	let displayOpen = $state(false);
@@ -50,8 +46,6 @@
 			soundEffects = snapshot.soundEffects;
 			alwaysOnTop = snapshot.alwaysOnTop;
 			launchHidden = snapshot.launchHidden;
-			hardwareAcceleration = snapshot.hardwareAcceleration;
-			appliedHardwareAcceleration = snapshot.appliedHardwareAcceleration;
 			autoLaunch = snapshot.autoLaunch;
 			monitors = snapshot.monitors;
 			overlayMonitor = snapshot.overlayMonitor;
@@ -110,21 +104,6 @@
 				launchHiddenPending = pending;
 			},
 			save: setLaunchHidden,
-		});
-	}
-
-	function handleHardwareAccelerationChange(checked: boolean) {
-		return applyOptimisticToggle({
-			checked,
-			get: () => hardwareAcceleration,
-			set: (value) => {
-				hardwareAcceleration = value;
-			},
-			isPending: () => hardwareAccelerationPending,
-			setPending: (pending) => {
-				hardwareAccelerationPending = pending;
-			},
-			save: setHardwareAcceleration,
 		});
 	}
 
@@ -249,25 +228,6 @@
 				checked={launchHidden}
 				onCheckedChange={handleLaunchHiddenChange}
 			/>
-		</Field.Field>
-
-		<Field.Field orientation="horizontal">
-			<Field.Content>
-				<Field.Label for="hardware-acceleration"
-					>Hardware acceleration</Field.Label
-				>
-				<Field.Description>Use GPU for rendering</Field.Description>
-			</Field.Content>
-			<div class="flex items-center gap-2">
-				{#if hardwareAcceleration !== appliedHardwareAcceleration}
-					<span class="text-muted-foreground text-xs">Restart</span>
-				{/if}
-				<Switch
-					id="hardware-acceleration"
-					checked={hardwareAcceleration}
-					onCheckedChange={handleHardwareAccelerationChange}
-				/>
-			</div>
 		</Field.Field>
 
 		<Field.Field orientation="horizontal">

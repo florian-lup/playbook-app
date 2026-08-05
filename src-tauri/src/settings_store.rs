@@ -1,8 +1,8 @@
 //! Shared access to the `settings.json` store.
 //!
 //! This module only knows how to read/write the store file. Each feature owns
-//! its own keys, defaults, and value shapes (`shortcuts/`,
-//! `hardware_acceleration.rs`, `overlay/prefs.rs`, `overlay/placement.rs`).
+//! its own keys, defaults, and value shapes (`shortcuts/`, `overlay/prefs.rs`,
+//! `overlay/placement.rs`).
 
 use serde::de::DeserializeOwned;
 use serde::Serialize;

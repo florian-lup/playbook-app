@@ -9,9 +9,8 @@ import {
 
 /**
  * Defaults for system settings.
- * `alwaysOnTop` / `launchHidden` / `hardwareAcceleration` are paint placeholders
- * until Rust loaders resolve — keep those in sync with `DEFAULT_*` in
- * `overlay/prefs.rs` and `hardware_acceleration.rs`.
+ * `alwaysOnTop` / `launchHidden` are paint placeholders until Rust loaders
+ * resolve — keep those in sync with `DEFAULT_*` in `overlay/prefs.rs`.
  * Native settings are read/written only via Rust commands (not the JS store).
  *
  * Model: missing store key → default; user change → persist override.
@@ -21,7 +20,6 @@ export const DEFAULT_SYSTEM = {
 	autoLaunch: true,
 	alwaysOnTop: true,
 	launchHidden: false,
-	hardwareAcceleration: true,
 };
 
 /** Last loaded/saved value — sync reads for chat cues without prop-drilling. */
@@ -131,28 +129,4 @@ export async function loadLaunchHidden(): Promise<boolean> {
 /** Persist via Rust — takes effect on the next cold launch of the overlay. */
 export async function setLaunchHidden(value: boolean): Promise<void> {
 	await setRustBool("set_launch_hidden", value);
-}
-
-/** Stored override, else Rust default. Falls back to the default on failure. */
-export async function loadHardwareAcceleration(): Promise<boolean> {
-	return loadRustBool(
-		"get_hardware_acceleration",
-		DEFAULT_SYSTEM.hardwareAcceleration,
-	);
-}
-
-/** Persist via Rust — takes effect on the next app restart. */
-export async function setHardwareAcceleration(value: boolean): Promise<void> {
-	await setRustBool("set_hardware_acceleration", value);
-}
-
-/**
- * Value actually applied to the WebView at process startup — stays accurate
- * after the overlay window is recreated mid-session, unlike the stored value.
- */
-export async function loadAppliedHardwareAcceleration(): Promise<boolean> {
-	return loadRustBool(
-		"get_applied_hardware_acceleration",
-		DEFAULT_SYSTEM.hardwareAcceleration,
-	);
 }
