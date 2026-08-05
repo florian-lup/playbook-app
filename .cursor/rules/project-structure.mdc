@@ -77,7 +77,12 @@ This is a Tauri 2 app: a SvelteKit frontend at the repo root and a Rust backend 
         ├── window.rs     # Generic window plumbing: build from config, show, switch (show_auth)
         ├── window_label.rs
         ├── settings_store.rs  # settings.json store access only (SETTINGS_FILE, read_bool/save_bool)
-        ├── shortcuts.rs  # Global shortcuts: kinds, persistence, OS register / remap
+        ├── shortcuts/    # Global shortcuts feature
+        │   ├── mod.rs
+        │   ├── kinds.rs      # Shortcut kinds: settings keys, defaults, persistence
+        │   ├── handlers.rs   # What each shortcut press does
+        │   ├── registry.rs   # OS registration, conflicts, remap rollback
+        │   └── commands.rs   # Frontend get/set commands
         ├── hardware_acceleration.rs  # GPU pref + WebView2 flags
         ├── overlay/      # Overlay feature (owns its settings keys)
         │   ├── mod.rs
@@ -110,7 +115,7 @@ This is a Tauri 2 app: a SvelteKit frontend at the repo root and a Rust backend 
 - `icons/` is the default output of `tauri icon` and is referenced from `tauri.conf.json` → `bundle` → `icon`.
 - `build.rs` runs `tauri_build::build()` for Tauri’s build system.
 - Put Rust app logic in `src-tauri/src/lib.rs` and modules split from it. Keep `main.rs` as the thin desktop entry that calls `playbook_app_lib::run()` — that name matches `[lib.name]` in `Cargo.toml`.
-- **Features own their settings (Rust):** `settings_store.rs` only knows how to open the `settings.json` store. Each feature owns its keys, defaults, and get/set commands (`shortcuts.rs`, `hardware_acceleration.rs`, `overlay/prefs.rs`, `overlay/placement.rs`) — persist and apply live together beside the feature.
+- **Features own their settings (Rust):** `settings_store.rs` only provides generic typed access to the `settings.json` store (`read_value` / `save_value` plus bool convenience wrappers). Each feature owns its keys, defaults, and get/set commands (`shortcuts/`, `hardware_acceleration.rs`, `overlay/prefs.rs`, `overlay/placement.rs`) — persist and apply live together beside the feature.
 - **Features own their settings (frontend):** `src/lib/settings/persistence.ts` only knows how to open the JS `settings.json` store. Domain modules own defaults and load/save (`appearance.ts`, `system.ts`, `monitors.ts`, `shortcuts.ts`). Import from the domain module — no barrel re-export of everything.
 - **Settings UI owns its state:** `settings-dialog.svelte` is category navigation only. Each pane (`appearance-settings`, `system-settings`, `shortcuts-settings`) loads and owns its own values; do not lift settings into `overlay/+page.svelte` or prop-drill through the dialog. `session.ts` prefetches snapshots when the dialog opens so panes can mount without painting defaults (anti-flicker); invalidate a section’s snapshot when its pane unmounts.
 - **Window dependencies flow one way:** `window.rs` is label-agnostic plumbing (build from config, show, switch). `overlay/create.rs` wraps it with overlay behavior (no focus steal, prefs, placement). `overlay` may depend on `window`, never the reverse.
@@ -135,7 +140,7 @@ SvelteKit ignores non-`+` files in route directories, so route-only UI can live 
 - New Tauri commands go in a Rust module under `src-tauri/src/` (prefer splitting from `lib.rs`), register them in `lib.rs` `invoke_handler`, define ACL entries in `src-tauri/permissions/`, and allow them in the right file under `src-tauri/capabilities/`
 - Do not put business logic in `src-tauri/src/main.rs` — modify `lib.rs` or modules instead
 - Propose new subdirectories when an existing one isn't a good fit — don't force unrelated code into the wrong place
-- Keep `settings_store.rs` as store access only; a feature's keys, defaults, and commands live with the feature (`shortcuts.rs`, `hardware_acceleration.rs`, `overlay/`, `game/`)
+- Keep `settings_store.rs` as store access only; a feature's keys, defaults, and commands live with the feature (`shortcuts/`, `hardware_acceleration.rs`, `overlay/`, `game/`)
 - Keep `src/lib/settings/persistence.ts` as JS store access only; a frontend settings domain's defaults and load/save live in its own module (`appearance.ts`, `system.ts`, `monitors.ts`, `shortcuts.ts`)
 - Keep overlay settings state in the settings panes (and `session.ts` for dialog-open prefetch); do not accumulate settings `$state` / `bind:` props on `overlay/+page.svelte`
 - Keep overlay chat conversation state in `routes/overlay/chat/chat.svelte.ts` (`Chat` class); do not grow `overlay/+page.svelte` with coach/send/reply logic

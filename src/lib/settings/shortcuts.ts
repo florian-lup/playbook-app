@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 
 /**
  * Paint placeholders when a Rust shortcut loader fails — keep in sync with
- * `DEFAULT_*_SHORTCUT` in `src-tauri/src/shortcuts.rs`.
+ * `DEFAULT_*_SHORTCUT` in `src-tauri/src/shortcuts/kinds.rs`.
  */
 export const DEFAULT_SHORTCUTS = {
 	overlayVisibility: "Control+Space",
