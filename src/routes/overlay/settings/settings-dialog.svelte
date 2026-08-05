@@ -9,16 +9,9 @@
 	import { Button, buttonVariants } from "$lib/components/ui/button/index.js";
 	import * as Dialog from "$lib/components/ui/dialog/index.js";
 	import {
-		DEFAULT_APPEARANCE,
-		type Mode,
-		type Theme,
-	} from "$lib/settings/appearance";
-	import {
-		listMonitors,
-		loadOverlayMonitor,
-		type MonitorInfo,
-	} from "$lib/settings/monitors";
-	import { DEFAULT_SYSTEM } from "$lib/settings/system";
+		prefetchSettingsSession,
+		resetSettingsSession,
+	} from "$lib/settings/session";
 	import { cn } from "$lib/utils.js";
 	import AppearanceSettings from "./appearance-settings.svelte";
 	import ShortcutsSettings from "./shortcuts-settings.svelte";
@@ -52,40 +45,6 @@
 		},
 	];
 
-	let {
-		soundEffects = $bindable(DEFAULT_SYSTEM.soundEffects),
-		autoLaunch = $bindable(DEFAULT_SYSTEM.autoLaunch),
-		alwaysOnTop = $bindable(DEFAULT_SYSTEM.alwaysOnTop),
-		launchHidden = $bindable(DEFAULT_SYSTEM.launchHidden),
-		hardwareAcceleration = $bindable(DEFAULT_SYSTEM.hardwareAcceleration),
-		appliedHardwareAcceleration = DEFAULT_SYSTEM.hardwareAcceleration,
-		overlayVisibilityShortcut = $bindable(""),
-		overlayInteractiveShortcut = $bindable(""),
-		dictationShortcut = $bindable(""),
-		newChatShortcut = $bindable(""),
-		mode = $bindable<Mode>(DEFAULT_APPEARANCE.mode),
-		theme = $bindable<Theme>(DEFAULT_APPEARANCE.theme),
-		overlayOpacity = $bindable(DEFAULT_APPEARANCE.overlayOpacity),
-		monitors = $bindable([]),
-		overlayMonitor = $bindable(""),
-	}: {
-		soundEffects?: boolean;
-		autoLaunch?: boolean;
-		alwaysOnTop?: boolean;
-		launchHidden?: boolean;
-		hardwareAcceleration?: boolean;
-		appliedHardwareAcceleration?: boolean;
-		overlayVisibilityShortcut?: string;
-		overlayInteractiveShortcut?: string;
-		dictationShortcut?: string;
-		newChatShortcut?: string;
-		mode?: Mode;
-		theme?: Theme;
-		overlayOpacity?: number;
-		monitors?: MonitorInfo[];
-		overlayMonitor?: string;
-	} = $props();
-
 	let open = $state(false);
 	let activeSection = $state<SettingsSection | null>(null);
 
@@ -97,24 +56,10 @@
 		// Reset on open so the close animation keeps the current section visible.
 		if (isOpen) {
 			activeSection = null;
-			void refreshDisplaySettings();
+			// Fresh snapshots each open (monitors can change while the dialog was closed).
+			resetSettingsSession();
+			prefetchSettingsSession();
 		}
-	}
-
-	/**
-	 * Rust rewrites `overlayMonitor` when the window is dragged to another
-	 * monitor, so re-fetch on open instead of trusting the mount-time value.
-	 */
-	async function refreshDisplaySettings() {
-		const [listed, selected] = await Promise.all([
-			listMonitors().catch(() => null),
-			loadOverlayMonitor().then(
-				(value) => value ?? "",
-				() => null,
-			),
-		]);
-		if (listed !== null) monitors = listed;
-		if (selected !== null) overlayMonitor = selected;
 	}
 </script>
 
@@ -181,25 +126,11 @@
 			</Dialog.Header>
 
 			{#if activeSection === "appearance"}
-				<AppearanceSettings bind:mode bind:theme bind:overlayOpacity />
+				<AppearanceSettings />
 			{:else if activeSection === "system"}
-				<SystemSettings
-					bind:soundEffects
-					bind:alwaysOnTop
-					bind:launchHidden
-					bind:hardwareAcceleration
-					{appliedHardwareAcceleration}
-					bind:autoLaunch
-					{monitors}
-					bind:overlayMonitor
-				/>
+				<SystemSettings />
 			{:else if activeSection === "shortcuts"}
-				<ShortcutsSettings
-					bind:overlayVisibilityShortcut
-					bind:overlayInteractiveShortcut
-					bind:dictationShortcut
-					bind:newChatShortcut
-				/>
+				<ShortcutsSettings />
 			{/if}
 		{/if}
 	</Dialog.Content>

@@ -7,36 +7,13 @@
 	import { Button } from "$lib/components/ui/button/index.js";
 	import { ensureValidSession } from "$lib/auth/session";
 	import {
-		DEFAULT_APPEARANCE,
-		loadMode,
-		loadOverlayOpacity,
-		loadTheme,
-		type Mode,
-		type Theme,
-	} from "$lib/settings/appearance";
-	import {
-		listMonitors,
-		loadOverlayMonitor,
-		type MonitorInfo,
-	} from "$lib/settings/monitors";
-	import {
-		loadDictationShortcut,
-		loadNewChatShortcut,
-		loadOverlayInteractiveShortcut,
-		loadOverlayVisibilityShortcut,
-	} from "$lib/settings/shortcuts";
-	import {
-		DEFAULT_SYSTEM,
 		applyAlwaysOnTop,
 		loadAlwaysOnTop,
-		loadAppliedHardwareAcceleration,
-		loadAutoLaunch,
-		loadHardwareAcceleration,
-		loadLaunchHidden,
 		loadSoundEffects,
 	} from "$lib/settings/system";
+	import { Chat } from "./chat/chat.svelte";
 	import ChatInput from "./chat/chat-input.svelte";
-	import ChatMessages, { type ChatMessage } from "./chat/chat-messages.svelte";
+	import ChatMessages from "./chat/chat-messages.svelte";
 	import {
 		enableOverlayFocus,
 		isEditableElement,
@@ -46,26 +23,9 @@
 	import SettingsDialog from "./settings/settings-dialog.svelte";
 	import GameStatus from "./game-status.svelte";
 
+	const chat = new Chat();
+
 	let ready = $state(false);
-	let error = $state<string | null>(null);
-	let messages = $state<ChatMessage[]>([]);
-	let soundEffects = $state(DEFAULT_SYSTEM.soundEffects);
-	let autoLaunch = $state(DEFAULT_SYSTEM.autoLaunch);
-	let alwaysOnTop = $state(DEFAULT_SYSTEM.alwaysOnTop);
-	let launchHidden = $state(DEFAULT_SYSTEM.launchHidden);
-	let hardwareAcceleration = $state(DEFAULT_SYSTEM.hardwareAcceleration);
-	/** Value applied to WebView2 this process — restart needed when the toggle differs. */
-	let appliedHardwareAcceleration = $state(DEFAULT_SYSTEM.hardwareAcceleration);
-	let overlayVisibilityShortcut = $state("");
-	let overlayInteractiveShortcut = $state("");
-	let dictationShortcut = $state("");
-	let newChatShortcut = $state("");
-	let mode = $state<Mode>(DEFAULT_APPEARANCE.mode);
-	let theme = $state<Theme>(DEFAULT_APPEARANCE.theme);
-	let overlayOpacity = $state(DEFAULT_APPEARANCE.overlayOpacity);
-	let monitors = $state<MonitorInfo[]>([]);
-	let overlayMonitor = $state("");
-	let replyGeneration = 0;
 	let chatInput = $state<{ toggleDictationFromShortcut: () => void } | null>(
 		null,
 	);
@@ -75,64 +35,20 @@
 		const unlisteners: Array<() => void> = [];
 
 		void (async () => {
-			const [
-				session,
-				loadedSoundEffects,
-				loadedAutoLaunch,
-				loadedAlwaysOnTop,
-				loadedLaunchHidden,
-				loadedHardwareAcceleration,
-				loadedAppliedHardwareAcceleration,
-				loadedVisibilityShortcut,
-				loadedInteractiveShortcut,
-				loadedDictationShortcut,
-				loadedNewChatShortcut,
-				loadedMode,
-				loadedTheme,
-				loadedOverlayOpacity,
-				listedMonitors,
-				selectedMonitor,
-			] = await Promise.all([
+			const [session, , alwaysOnTop] = await Promise.all([
 				ensureValidSession(),
+				// Populate the sound-effects cache for chat cues.
 				loadSoundEffects(),
-				loadAutoLaunch(),
 				loadAlwaysOnTop(),
-				loadLaunchHidden(),
-				loadHardwareAcceleration(),
-				loadAppliedHardwareAcceleration(),
-				loadOverlayVisibilityShortcut(),
-				loadOverlayInteractiveShortcut(),
-				loadDictationShortcut(),
-				loadNewChatShortcut(),
-				loadMode(),
-				loadTheme(),
-				loadOverlayOpacity(),
-				listMonitors().catch(() => [] as MonitorInfo[]),
-				loadOverlayMonitor().catch(() => null),
 			]);
 			if (cancelled) return;
 
-			soundEffects = loadedSoundEffects;
-			autoLaunch = loadedAutoLaunch;
-			alwaysOnTop = loadedAlwaysOnTop;
-			launchHidden = loadedLaunchHidden;
-			hardwareAcceleration = loadedHardwareAcceleration;
-			appliedHardwareAcceleration = loadedAppliedHardwareAcceleration;
-			overlayVisibilityShortcut = loadedVisibilityShortcut;
-			overlayInteractiveShortcut = loadedInteractiveShortcut;
-			dictationShortcut = loadedDictationShortcut;
-			newChatShortcut = loadedNewChatShortcut;
-			mode = loadedMode;
-			theme = loadedTheme;
-			overlayOpacity = loadedOverlayOpacity;
-			monitors = listedMonitors;
-			overlayMonitor = selectedMonitor ?? "";
 			// Keep window flag in sync even if the overlay was created earlier
 			// with a stale always-on-top value.
 			try {
-				await applyAlwaysOnTop(loadedAlwaysOnTop);
+				await applyAlwaysOnTop(alwaysOnTop);
 			} catch {
-				// Window API may be unavailable during teardown; UI still shows loaded value.
+				// Window API may be unavailable during teardown.
 			}
 			if (session) ready = true;
 		})();
@@ -146,7 +62,7 @@
 				},
 			);
 			const newChatUnlisten = await webview.listen("shortcut-new-chat", () => {
-				handleNewChat();
+				chat.newChat();
 			});
 			if (cancelled) {
 				dictationUnlisten();
@@ -190,36 +106,6 @@
 			window.removeEventListener("keydown", handleKeyDown);
 		};
 	});
-
-	function handleNewChat() {
-		replyGeneration += 1;
-		messages = [];
-		error = null;
-	}
-
-	function handleSend(content: string) {
-		messages.push({
-			id: crypto.randomUUID(),
-			role: "user",
-			content,
-		});
-
-		const generation = replyGeneration;
-		setTimeout(() => {
-			if (generation !== replyGeneration) return;
-
-			messages.push({
-				id: crypto.randomUUID(),
-				role: "assistant",
-				content: "Got it — I'll help with that once the coach is wired up.",
-			});
-
-			if (soundEffects) {
-				const audio = new Audio("/success-chime.mp3");
-				void audio.play().catch(() => {});
-			}
-		}, 3000);
-	}
 </script>
 
 {#if ready}
@@ -238,29 +124,13 @@
 					size="icon-sm"
 					class="rounded-md"
 					aria-label="New chat"
-					disabled={messages.length === 0}
-					onclick={handleNewChat}
+					disabled={!chat.hasMessages}
+					onclick={() => chat.newChat()}
 				>
 					<SquarePenIcon />
 				</Button>
-				<SettingsDialog
-					bind:soundEffects
-					bind:autoLaunch
-					bind:alwaysOnTop
-					bind:launchHidden
-					bind:hardwareAcceleration
-					{appliedHardwareAcceleration}
-					bind:overlayVisibilityShortcut
-					bind:overlayInteractiveShortcut
-					bind:dictationShortcut
-					bind:newChatShortcut
-					bind:mode
-					bind:theme
-					bind:overlayOpacity
-					bind:monitors
-					bind:overlayMonitor
-				/>
-				<SessionMenu onerror={(message) => (error = message)} />
+				<SettingsDialog />
+				<SessionMenu onerror={chat.setError} />
 				<div
 					data-tauri-drag-region
 					class="flex items-center rounded p-1 text-muted-foreground/60"
@@ -275,17 +145,17 @@
 			class="flex min-h-0 flex-1 flex-col overflow-y-auto chat-scrollbar px-3 pb-2"
 			aria-label="Chat messages"
 		>
-			{#if error}
-				<p class="text-destructive">{error}</p>
+			{#if chat.error}
+				<p class="text-destructive">{chat.error}</p>
 			{/if}
-			<ChatMessages {messages} />
+			<ChatMessages messages={chat.messages} />
 		</section>
 
 		<div class="shrink-0 px-3 pt-1">
 			<ChatInput
 				bind:this={chatInput}
-				hasMessages={messages.length > 0}
-				onsend={handleSend}
+				hasMessages={chat.hasMessages}
+				onsend={chat.send}
 			/>
 		</div>
 		<footer class="flex items-center justify-end pb-1.5 px-1.5">

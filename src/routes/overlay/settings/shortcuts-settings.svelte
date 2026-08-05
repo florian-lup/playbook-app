@@ -1,6 +1,11 @@
 <script lang="ts">
+	import { onMount } from "svelte";
 	import { Button } from "$lib/components/ui/button/index.js";
 	import * as Field from "$lib/components/ui/field/index.js";
+	import {
+		getShortcutsSnapshot,
+		invalidateShortcutsSnapshot,
+	} from "$lib/settings/session";
 	import {
 		formatAcceleratorForDisplay,
 		keyboardEventToAccelerator,
@@ -44,21 +49,31 @@
 		},
 	];
 
-	let {
-		overlayVisibilityShortcut = $bindable(""),
-		overlayInteractiveShortcut = $bindable(""),
-		dictationShortcut = $bindable(""),
-		newChatShortcut = $bindable(""),
-	}: {
-		overlayVisibilityShortcut?: string;
-		overlayInteractiveShortcut?: string;
-		dictationShortcut?: string;
-		newChatShortcut?: string;
-	} = $props();
-
+	let ready = $state(false);
+	let overlayVisibilityShortcut = $state("");
+	let overlayInteractiveShortcut = $state("");
+	let dictationShortcut = $state("");
+	let newChatShortcut = $state("");
 	let recording = $state<ShortcutId | null>(null);
 	let pending = $state(false);
 	let error = $state<string | null>(null);
+
+	onMount(() => {
+		let cancelled = false;
+		void (async () => {
+			const snapshot = await getShortcutsSnapshot();
+			if (cancelled) return;
+			overlayVisibilityShortcut = snapshot.overlayVisibility;
+			overlayInteractiveShortcut = snapshot.overlayInteractive;
+			dictationShortcut = snapshot.dictation;
+			newChatShortcut = snapshot.newChat;
+			ready = true;
+		})();
+		return () => {
+			cancelled = true;
+			invalidateShortcutsSnapshot();
+		};
+	});
 
 	function getValue(id: ShortcutId): string {
 		switch (id) {
@@ -141,37 +156,39 @@
 
 <svelte:window onkeydown={handleKeyDown} />
 
-<Field.Group>
-	{#each SHORTCUTS as shortcut (shortcut.id)}
-		<Field.Field>
-			<Field.Content>
-				<Field.Label>{shortcut.label}</Field.Label>
-				<Field.Description>{shortcut.description}</Field.Description>
-			</Field.Content>
-			<div class="flex w-full items-center justify-between gap-2">
-				<kbd
-					class="bg-muted text-muted-foreground inline-flex h-8 items-center rounded-md px-2.5 font-mono text-xs"
-				>
-					{displayValue(shortcut.id)}
-				</kbd>
-				<!-- Keep one button in the DOM so dialog focus trap doesn't jump to the top. -->
-				<Button
-					type="button"
-					variant="outline"
-					size="sm"
-					class="rounded-md"
-					disabled={pending}
-					onclick={() =>
-						recording === shortcut.id
-							? cancelRecording()
-							: startRecording(shortcut.id)}
-				>
-					{recording === shortcut.id ? "Cancel" : "Change"}
-				</Button>
-			</div>
-		</Field.Field>
-	{/each}
-	{#if error}
-		<Field.FieldError>{error}</Field.FieldError>
-	{/if}
-</Field.Group>
+{#if ready}
+	<Field.Group>
+		{#each SHORTCUTS as shortcut (shortcut.id)}
+			<Field.Field>
+				<Field.Content>
+					<Field.Label>{shortcut.label}</Field.Label>
+					<Field.Description>{shortcut.description}</Field.Description>
+				</Field.Content>
+				<div class="flex w-full items-center justify-between gap-2">
+					<kbd
+						class="bg-muted text-muted-foreground inline-flex h-8 items-center rounded-md px-2.5 font-mono text-xs"
+					>
+						{displayValue(shortcut.id)}
+					</kbd>
+					<!-- Keep one button in the DOM so dialog focus trap doesn't jump to the top. -->
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						class="rounded-md"
+						disabled={pending}
+						onclick={() =>
+							recording === shortcut.id
+								? cancelRecording()
+								: startRecording(shortcut.id)}
+					>
+						{recording === shortcut.id ? "Cancel" : "Change"}
+					</Button>
+				</div>
+			</Field.Field>
+		{/each}
+		{#if error}
+			<Field.FieldError>{error}</Field.FieldError>
+		{/if}
+	</Field.Group>
+{/if}

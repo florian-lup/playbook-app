@@ -24,14 +24,27 @@ export const DEFAULT_SYSTEM = {
 	hardwareAcceleration: true,
 };
 
+/** Last loaded/saved value — sync reads for chat cues without prop-drilling. */
+let soundEffectsCache = DEFAULT_SYSTEM.soundEffects;
+
+/** Current sound-effects preference (populated by `loadSoundEffects` / `saveSoundEffects`). */
+export function getSoundEffects(): boolean {
+	return soundEffectsCache;
+}
+
 export async function loadSoundEffects(): Promise<boolean> {
-	return loadStoreValue("soundEffects", DEFAULT_SYSTEM.soundEffects, (value) =>
-		typeof value === "boolean" ? value : null,
+	const value = await loadStoreValue(
+		"soundEffects",
+		DEFAULT_SYSTEM.soundEffects,
+		(v) => (typeof v === "boolean" ? v : null),
 	);
+	soundEffectsCache = value;
+	return value;
 }
 
 export async function saveSoundEffects(value: boolean): Promise<void> {
 	await saveStoreValue("soundEffects", value);
+	soundEffectsCache = value;
 }
 
 /**

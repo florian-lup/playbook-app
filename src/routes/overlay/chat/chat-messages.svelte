@@ -1,12 +1,6 @@
-<script lang="ts" module>
-	export type ChatMessage = {
-		id: string;
-		role: "user" | "assistant";
-		content: string;
-	};
-</script>
-
 <script lang="ts">
+	import type { ChatMessage } from "./chat.svelte";
+
 	let {
 		messages = [],
 	}: {
