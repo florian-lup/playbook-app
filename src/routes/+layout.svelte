@@ -9,7 +9,7 @@
 		loadMode,
 		loadOverlayOpacity,
 		loadTheme,
-	} from "$lib/settings/store";
+	} from "$lib/settings/appearance";
 	import "../app.css";
 
 	let { children } = $props();

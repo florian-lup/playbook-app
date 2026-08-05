@@ -4,7 +4,7 @@
 	import { Switch } from "$lib/components/ui/switch/index.js";
 	import * as ToggleGroup from "$lib/components/ui/toggle-group/index.js";
 	import {
-		DEFAULT_SETTINGS,
+		DEFAULT_APPEARANCE,
 		OVERLAY_OPACITY_MAX,
 		OVERLAY_OPACITY_MIN,
 		THEMES,
@@ -16,12 +16,12 @@
 		saveTheme,
 		type Mode,
 		type Theme,
-	} from "$lib/settings/store";
+	} from "$lib/settings/appearance";
 
 	let {
-		mode = $bindable<Mode>(DEFAULT_SETTINGS.mode),
-		theme = $bindable<Theme>(DEFAULT_SETTINGS.theme),
-		overlayOpacity = $bindable(DEFAULT_SETTINGS.overlayOpacity),
+		mode = $bindable<Mode>(DEFAULT_APPEARANCE.mode),
+		theme = $bindable<Theme>(DEFAULT_APPEARANCE.theme),
+		overlayOpacity = $bindable(DEFAULT_APPEARANCE.overlayOpacity),
 	}: {
 		mode?: Mode;
 		theme?: Theme;

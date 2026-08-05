@@ -21,7 +21,13 @@ This is a Tauri 2 app: a SvelteKit frontend at the repo root and a Rust backend 
 │   ├── app.css
 │   ├── lib/
 │   │   ├── auth/         # Session, storage, window helpers, auth errors
-│   │   ├── settings/     # Frontend settings store / optimistic toggles
+│   │   ├── settings/     # Frontend settings (feature-split load/save helpers)
+│   │   │   ├── persistence.ts      # JS settings.json access only (getStore / load/save)
+│   │   │   ├── appearance.ts       # Mode, theme, overlay opacity
+│   │   │   ├── system.ts           # Sound, autostart, always-on-top, launch-hidden, HW accel
+│   │   │   ├── monitors.ts         # Display picker invokes
+│   │   │   ├── shortcuts.ts        # Shortcut remaps + accelerator helpers
+│   │   │   └── optimistic-toggle.ts
 │   │   ├── components/   # Shared app components ($lib/components) — used by 2+ routes
 │   │   │   └── ui/       # Generated shadcn UI primitives
 │   │   ├── game.ts       # Detected-game invoke helper
@@ -95,7 +101,8 @@ This is a Tauri 2 app: a SvelteKit frontend at the repo root and a Rust backend 
 - `icons/` is the default output of `tauri icon` and is referenced from `tauri.conf.json` → `bundle` → `icon`.
 - `build.rs` runs `tauri_build::build()` for Tauri’s build system.
 - Put Rust app logic in `src-tauri/src/lib.rs` and modules split from it. Keep `main.rs` as the thin desktop entry that calls `playbook_app_lib::run()` — that name matches `[lib.name]` in `Cargo.toml`.
-- **Features own their settings:** `settings_store.rs` only knows how to open the `settings.json` store. Each feature owns its keys, defaults, and get/set commands (`shortcuts.rs`, `hardware_acceleration.rs`, `overlay/prefs.rs`, `overlay/placement.rs`) — persist and apply live together beside the feature.
+- **Features own their settings (Rust):** `settings_store.rs` only knows how to open the `settings.json` store. Each feature owns its keys, defaults, and get/set commands (`shortcuts.rs`, `hardware_acceleration.rs`, `overlay/prefs.rs`, `overlay/placement.rs`) — persist and apply live together beside the feature.
+- **Features own their settings (frontend):** `src/lib/settings/persistence.ts` only knows how to open the JS `settings.json` store. Domain modules own defaults and load/save (`appearance.ts`, `system.ts`, `monitors.ts`, `shortcuts.ts`). Import from the domain module — no barrel re-export of everything.
 - **Window dependencies flow one way:** `window.rs` is label-agnostic plumbing (build from config, show, switch). `overlay/create.rs` wraps it with overlay behavior (no focus steal, prefs, placement). `overlay` may depend on `window`, never the reverse.
 - **Mutable runtime state is Tauri managed state** (`.manage(...)` in `lib.rs`, `app.state::<T>()` at use sites): registered shortcuts, click-through flag, previous-foreground HWND, applied hardware acceleration. Do not add `static Mutex` globals.
 - **Game platforms:** `game/process.rs` enumerates processes and filters generic crash helpers. Each platform under `game/platforms/<name>/` owns its launcher/agent `is_helper` and `detect`; `platforms/mod.rs` unions helpers and chains matchers.
@@ -114,9 +121,10 @@ SvelteKit ignores non-`+` files in route directories, so route-only UI can live 
 
 - Frontend UI lives under `src/` (SvelteKit); native/backend logic lives under `src-tauri/`
 - New pages and layouts go in `src/routes/` — auth UI under `routes/auth/`, overlay under `routes/overlay/`
-- Route-only components colocate in that route directory; shared frontend code goes in `src/lib/` — auth helpers in `auth/`, settings helpers in `settings/`, cross-route components in `components/`, primitives in `components/ui/`
+- Route-only components colocate in that route directory; shared frontend code goes in `src/lib/` — auth helpers in `auth/`, settings helpers in `settings/` (by domain), cross-route components in `components/`, primitives in `components/ui/`
 - New Tauri commands go in a Rust module under `src-tauri/src/` (prefer splitting from `lib.rs`), register them in `lib.rs` `invoke_handler`, define ACL entries in `src-tauri/permissions/`, and allow them in the right file under `src-tauri/capabilities/`
 - Do not put business logic in `src-tauri/src/main.rs` — modify `lib.rs` or modules instead
 - Propose new subdirectories when an existing one isn't a good fit — don't force unrelated code into the wrong place
 - Keep `settings_store.rs` as store access only; a feature's keys, defaults, and commands live with the feature (`shortcuts.rs`, `hardware_acceleration.rs`, `overlay/`, `game/`)
+- Keep `src/lib/settings/persistence.ts` as JS store access only; a frontend settings domain's defaults and load/save live in its own module (`appearance.ts`, `system.ts`, `monitors.ts`, `shortcuts.ts`)
 - Keep `window.rs` free of overlay-specific logic; overlay window behavior belongs in `overlay/`

@@ -8,7 +8,7 @@
 		setNewChatShortcut,
 		setOverlayInteractiveShortcut,
 		setOverlayVisibilityShortcut,
-	} from "$lib/settings/store";
+	} from "$lib/settings/shortcuts";
 
 	type ShortcutId = "visibility" | "interactive" | "dictation" | "newChat";
 

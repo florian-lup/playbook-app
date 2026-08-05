@@ -9,13 +9,16 @@
 	import { Button, buttonVariants } from "$lib/components/ui/button/index.js";
 	import * as Dialog from "$lib/components/ui/dialog/index.js";
 	import {
-		DEFAULT_SETTINGS,
+		DEFAULT_APPEARANCE,
+		type Mode,
+		type Theme,
+	} from "$lib/settings/appearance";
+	import {
 		listMonitors,
 		loadOverlayMonitor,
-		type Mode,
 		type MonitorInfo,
-		type Theme,
-	} from "$lib/settings/store";
+	} from "$lib/settings/monitors";
+	import { DEFAULT_SYSTEM } from "$lib/settings/system";
 	import { cn } from "$lib/utils.js";
 	import AppearanceSettings from "./appearance-settings.svelte";
 	import ShortcutsSettings from "./shortcuts-settings.svelte";
@@ -50,19 +53,19 @@
 	];
 
 	let {
-		soundEffects = $bindable(DEFAULT_SETTINGS.soundEffects),
-		autoLaunch = $bindable(DEFAULT_SETTINGS.autoLaunch),
-		alwaysOnTop = $bindable(DEFAULT_SETTINGS.alwaysOnTop),
-		launchHidden = $bindable(DEFAULT_SETTINGS.launchHidden),
-		hardwareAcceleration = $bindable(DEFAULT_SETTINGS.hardwareAcceleration),
-		appliedHardwareAcceleration = DEFAULT_SETTINGS.hardwareAcceleration,
+		soundEffects = $bindable(DEFAULT_SYSTEM.soundEffects),
+		autoLaunch = $bindable(DEFAULT_SYSTEM.autoLaunch),
+		alwaysOnTop = $bindable(DEFAULT_SYSTEM.alwaysOnTop),
+		launchHidden = $bindable(DEFAULT_SYSTEM.launchHidden),
+		hardwareAcceleration = $bindable(DEFAULT_SYSTEM.hardwareAcceleration),
+		appliedHardwareAcceleration = DEFAULT_SYSTEM.hardwareAcceleration,
 		overlayVisibilityShortcut = $bindable(""),
 		overlayInteractiveShortcut = $bindable(""),
 		dictationShortcut = $bindable(""),
 		newChatShortcut = $bindable(""),
-		mode = $bindable<Mode>(DEFAULT_SETTINGS.mode),
-		theme = $bindable<Theme>(DEFAULT_SETTINGS.theme),
-		overlayOpacity = $bindable(DEFAULT_SETTINGS.overlayOpacity),
+		mode = $bindable<Mode>(DEFAULT_APPEARANCE.mode),
+		theme = $bindable<Theme>(DEFAULT_APPEARANCE.theme),
+		overlayOpacity = $bindable(DEFAULT_APPEARANCE.overlayOpacity),
 		monitors = $bindable([]),
 		overlayMonitor = $bindable(""),
 	}: {

@@ -7,24 +7,26 @@
 	import { Switch } from "$lib/components/ui/switch/index.js";
 	import { applyOptimisticToggle } from "$lib/settings/optimistic-toggle";
 	import {
-		DEFAULT_SETTINGS,
+		setOverlayMonitor,
+		type MonitorInfo,
+	} from "$lib/settings/monitors";
+	import {
+		DEFAULT_SYSTEM,
 		saveSoundEffects,
 		setAlwaysOnTop,
 		setAutoLaunch,
 		setHardwareAcceleration,
 		setLaunchHidden,
-		setOverlayMonitor,
-		type MonitorInfo,
-	} from "$lib/settings/store";
+	} from "$lib/settings/system";
 	import { cn } from "$lib/utils.js";
 
 	let {
-		soundEffects = $bindable(DEFAULT_SETTINGS.soundEffects),
-		alwaysOnTop = $bindable(DEFAULT_SETTINGS.alwaysOnTop),
-		launchHidden = $bindable(DEFAULT_SETTINGS.launchHidden),
-		hardwareAcceleration = $bindable(DEFAULT_SETTINGS.hardwareAcceleration),
-		appliedHardwareAcceleration = DEFAULT_SETTINGS.hardwareAcceleration,
-		autoLaunch = $bindable(DEFAULT_SETTINGS.autoLaunch),
+		soundEffects = $bindable(DEFAULT_SYSTEM.soundEffects),
+		alwaysOnTop = $bindable(DEFAULT_SYSTEM.alwaysOnTop),
+		launchHidden = $bindable(DEFAULT_SYSTEM.launchHidden),
+		hardwareAcceleration = $bindable(DEFAULT_SYSTEM.hardwareAcceleration),
+		appliedHardwareAcceleration = DEFAULT_SYSTEM.hardwareAcceleration,
+		autoLaunch = $bindable(DEFAULT_SYSTEM.autoLaunch),
 		monitors = [],
 		overlayMonitor = $bindable(""),
 	}: {

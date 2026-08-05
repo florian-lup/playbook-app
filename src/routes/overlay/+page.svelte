@@ -7,27 +7,34 @@
 	import { Button } from "$lib/components/ui/button/index.js";
 	import { ensureValidSession } from "$lib/auth/session";
 	import {
-		DEFAULT_SETTINGS,
-		applyAlwaysOnTop,
+		DEFAULT_APPEARANCE,
+		loadMode,
+		loadOverlayOpacity,
+		loadTheme,
+		type Mode,
+		type Theme,
+	} from "$lib/settings/appearance";
+	import {
 		listMonitors,
+		loadOverlayMonitor,
+		type MonitorInfo,
+	} from "$lib/settings/monitors";
+	import {
+		loadDictationShortcut,
+		loadNewChatShortcut,
+		loadOverlayInteractiveShortcut,
+		loadOverlayVisibilityShortcut,
+	} from "$lib/settings/shortcuts";
+	import {
+		DEFAULT_SYSTEM,
+		applyAlwaysOnTop,
 		loadAlwaysOnTop,
 		loadAppliedHardwareAcceleration,
 		loadAutoLaunch,
-		loadDictationShortcut,
 		loadHardwareAcceleration,
 		loadLaunchHidden,
-		loadMode,
-		loadNewChatShortcut,
-		loadOverlayInteractiveShortcut,
-		loadOverlayMonitor,
-		loadOverlayOpacity,
-		loadOverlayVisibilityShortcut,
 		loadSoundEffects,
-		loadTheme,
-		type Mode,
-		type MonitorInfo,
-		type Theme,
-	} from "$lib/settings/store";
+	} from "$lib/settings/system";
 	import ChatInput from "./chat/chat-input.svelte";
 	import ChatMessages, { type ChatMessage } from "./chat/chat-messages.svelte";
 	import {
@@ -42,20 +49,20 @@
 	let ready = $state(false);
 	let error = $state<string | null>(null);
 	let messages = $state<ChatMessage[]>([]);
-	let soundEffects = $state(DEFAULT_SETTINGS.soundEffects);
-	let autoLaunch = $state(DEFAULT_SETTINGS.autoLaunch);
-	let alwaysOnTop = $state(DEFAULT_SETTINGS.alwaysOnTop);
-	let launchHidden = $state(DEFAULT_SETTINGS.launchHidden);
-	let hardwareAcceleration = $state(DEFAULT_SETTINGS.hardwareAcceleration);
+	let soundEffects = $state(DEFAULT_SYSTEM.soundEffects);
+	let autoLaunch = $state(DEFAULT_SYSTEM.autoLaunch);
+	let alwaysOnTop = $state(DEFAULT_SYSTEM.alwaysOnTop);
+	let launchHidden = $state(DEFAULT_SYSTEM.launchHidden);
+	let hardwareAcceleration = $state(DEFAULT_SYSTEM.hardwareAcceleration);
 	/** Value applied to WebView2 this process — restart needed when the toggle differs. */
-	let appliedHardwareAcceleration = $state(DEFAULT_SETTINGS.hardwareAcceleration);
+	let appliedHardwareAcceleration = $state(DEFAULT_SYSTEM.hardwareAcceleration);
 	let overlayVisibilityShortcut = $state("");
 	let overlayInteractiveShortcut = $state("");
 	let dictationShortcut = $state("");
 	let newChatShortcut = $state("");
-	let mode = $state<Mode>(DEFAULT_SETTINGS.mode);
-	let theme = $state<Theme>(DEFAULT_SETTINGS.theme);
-	let overlayOpacity = $state(DEFAULT_SETTINGS.overlayOpacity);
+	let mode = $state<Mode>(DEFAULT_APPEARANCE.mode);
+	let theme = $state<Theme>(DEFAULT_APPEARANCE.theme);
+	let overlayOpacity = $state(DEFAULT_APPEARANCE.overlayOpacity);
 	let monitors = $state<MonitorInfo[]>([]);
 	let overlayMonitor = $state("");
 	let replyGeneration = 0;
