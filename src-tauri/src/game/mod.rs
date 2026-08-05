@@ -20,7 +20,8 @@ pub struct DetectedGame {
     pub platform: String,
 }
 
-#[tauri::command]
+// Process enumeration and Agent file parsing are blocking work; run off the main thread.
+#[tauri::command(async)]
 pub fn get_detected_game() -> Option<DetectedGame> {
     let processes = list_processes();
     detect_from_processes(&processes)
