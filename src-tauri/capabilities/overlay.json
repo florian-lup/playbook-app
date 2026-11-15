@@ -22,11 +22,9 @@
     "allow-set-overlay-monitor",
     "allow-get-overlay-visibility-shortcut",
     "allow-get-overlay-interactive-shortcut",
-    "allow-get-dictation-shortcut",
     "allow-get-new-chat-shortcut",
     "allow-set-overlay-visibility-shortcut",
     "allow-set-overlay-interactive-shortcut",
-    "allow-set-dictation-shortcut",
     "allow-set-new-chat-shortcut"
   ]
 }

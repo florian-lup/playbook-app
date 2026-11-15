@@ -6,8 +6,7 @@ use tauri_plugin_global_shortcut::{Shortcut, ShortcutEvent, ShortcutState};
 use crate::overlay;
 use crate::window_label;
 
-/// Frontend listens for these on the overlay webview.
-const DICTATION_EVENT: &str = "shortcut-dictation";
+/// Frontend listens for this on the overlay webview.
 const NEW_CHAT_EVENT: &str = "shortcut-new-chat";
 
 pub(super) type ShortcutHandler = fn(&AppHandle, &Shortcut, ShortcutEvent);
@@ -29,12 +28,6 @@ pub(super) fn on_overlay_interactive_shortcut(
 ) {
     if event.state() == ShortcutState::Pressed {
         overlay::toggle_interactive_mode(app);
-    }
-}
-
-pub(super) fn on_dictation_shortcut(app: &AppHandle, _shortcut: &Shortcut, event: ShortcutEvent) {
-    if event.state() == ShortcutState::Pressed {
-        emit_overlay_chat_shortcut(app, DICTATION_EVENT);
     }
 }
 

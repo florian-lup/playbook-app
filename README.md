@@ -1,14 +1,14 @@
 # Playbook
 
-Playbook is a Windows desktop overlay for in-game coaching. After sign-in it sits above the game as a frameless, always-on-top window: click-through by default, interactive when you need it, with chat, dictation, and detection of the running Battle.net title.
+Playbook is a Windows desktop overlay for in-game coaching. After sign-in it sits above the game as a frameless, always-on-top window: click-through by default, interactive when you need it, with chat and detection of the running Battle.net title.
 
 ## Features
 
 - **Sign-in.** Email one-time code through Supabase. The session is stored in the Windows credential store. A saved session opens the overlay directly; otherwise the app shows the auth window.
 - **Overlay.** Transparent, borderless window. Clicks pass through to the game until interactive mode is on. Drag the header grip to move it, and pick which display it lives on.
-- **Chat.** Ask from the overlay input, dictate with speech recognition, or start a new conversation. Assistant replies are stubbed until the coach is connected.
+- **Chat.** Ask from the overlay input or start a new conversation. Assistant replies are stubbed until the coach is connected.
 - **Game detection.** Matches a running process to an installed Battle.net product and shows the title and patch when available.
-- **Shortcuts.** Global hotkeys for show/hide, interactive mode, dictation, and new chat. Defaults are Ctrl+Space, Shift+Space, Ctrl+Shift+Space, and Ctrl+Shift+N. Each can be remapped in Settings.
+- **Shortcuts.** Global hotkeys for show/hide, interactive mode, and new chat. Defaults are Ctrl+Space, Shift+Space, and Ctrl+Shift+N. Each can be remapped in Settings.
 - **System.** Tray icon, single instance, launch at startup, start hidden, always on top, sound, and appearance (mode, theme, overlay opacity).
 
 ## Stack

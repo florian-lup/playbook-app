@@ -9,12 +9,16 @@ use crate::settings_store;
 const SHORTCUTS_KEY: &str = "shortcuts";
 const OVERLAY_VISIBILITY_KEY: &str = "overlayVisibility";
 const OVERLAY_INTERACTIVE_KEY: &str = "overlayInteractive";
-const DICTATION_KEY: &str = "dictation";
 const NEW_CHAT_KEY: &str = "newChat";
+
+const KNOWN_KEYS: &[&str] = &[
+    OVERLAY_VISIBILITY_KEY,
+    OVERLAY_INTERACTIVE_KEY,
+    NEW_CHAT_KEY,
+];
 
 const DEFAULT_OVERLAY_VISIBILITY_SHORTCUT: &str = "Control+Space";
 const DEFAULT_OVERLAY_INTERACTIVE_SHORTCUT: &str = "Shift+Space";
-const DEFAULT_DICTATION_SHORTCUT: &str = "Control+Shift+Space";
 const DEFAULT_NEW_CHAT_SHORTCUT: &str = "Control+Shift+N";
 
 /// Identifies one of the remappable global shortcuts.
@@ -22,7 +26,6 @@ const DEFAULT_NEW_CHAT_SHORTCUT: &str = "Control+Shift+N";
 pub(super) enum ShortcutKind {
     OverlayVisibility,
     OverlayInteractive,
-    Dictation,
     NewChat,
 }
 
@@ -31,7 +34,6 @@ impl ShortcutKind {
         match self {
             Self::OverlayVisibility => OVERLAY_VISIBILITY_KEY,
             Self::OverlayInteractive => OVERLAY_INTERACTIVE_KEY,
-            Self::Dictation => DICTATION_KEY,
             Self::NewChat => NEW_CHAT_KEY,
         }
     }
@@ -40,7 +42,6 @@ impl ShortcutKind {
         match self {
             Self::OverlayVisibility => DEFAULT_OVERLAY_VISIBILITY_SHORTCUT,
             Self::OverlayInteractive => DEFAULT_OVERLAY_INTERACTIVE_SHORTCUT,
-            Self::Dictation => DEFAULT_DICTATION_SHORTCUT,
             Self::NewChat => DEFAULT_NEW_CHAT_SHORTCUT,
         }
     }
@@ -63,6 +64,16 @@ impl ShortcutKind {
 }
 
 /// Raw `"shortcuts"` object from the settings store (empty when missing).
+///
+/// Keys this build no longer recognizes are dropped and persisted, so a
+/// removed shortcut does not stay in `settings.json`.
 fn stored_shortcuts(app: &AppHandle) -> Map<String, Value> {
-    settings_store::read_value(app, SHORTCUTS_KEY).unwrap_or_default()
+    let mut shortcuts: Map<String, Value> =
+        settings_store::read_value(app, SHORTCUTS_KEY).unwrap_or_default();
+    let before = shortcuts.len();
+    shortcuts.retain(|key, _| KNOWN_KEYS.contains(&key.as_str()));
+    if shortcuts.len() != before {
+        let _ = settings_store::save_value(app, SHORTCUTS_KEY, &shortcuts);
+    }
+    shortcuts
 }

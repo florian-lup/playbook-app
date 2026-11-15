@@ -16,7 +16,6 @@ import {
 	type MonitorInfo,
 } from "$lib/settings/monitors";
 import {
-	loadDictationShortcut,
 	loadNewChatShortcut,
 	loadOverlayInteractiveShortcut,
 	loadOverlayVisibilityShortcut,
@@ -46,7 +45,6 @@ export type SystemSnapshot = {
 export type ShortcutsSnapshot = {
 	overlayVisibility: string;
 	overlayInteractive: string;
-	dictation: string;
 	newChat: string;
 };
 
@@ -90,14 +88,12 @@ async function loadSystemSnapshot(): Promise<SystemSnapshot> {
 }
 
 async function loadShortcutsSnapshot(): Promise<ShortcutsSnapshot> {
-	const [overlayVisibility, overlayInteractive, dictation, newChat] =
-		await Promise.all([
-			loadOverlayVisibilityShortcut(),
-			loadOverlayInteractiveShortcut(),
-			loadDictationShortcut(),
-			loadNewChatShortcut(),
-		]);
-	return { overlayVisibility, overlayInteractive, dictation, newChat };
+	const [overlayVisibility, overlayInteractive, newChat] = await Promise.all([
+		loadOverlayVisibilityShortcut(),
+		loadOverlayInteractiveShortcut(),
+		loadNewChatShortcut(),
+	]);
+	return { overlayVisibility, overlayInteractive, newChat };
 }
 
 /** Drop cached loads (call when the settings dialog opens). */

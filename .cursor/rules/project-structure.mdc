@@ -49,8 +49,7 @@ This is a Tauri 2 app: a SvelteKit frontend at the repo root and a Rust backend 
 │           ├── chat/     # Chat UI + conversation state (`chat.svelte.ts`)
 │           │   ├── chat.svelte.ts              # Chat class (messages, send, newChat)
 │           │   ├── chat-input.svelte
-│           │   ├── chat-messages.svelte
-│           │   └── speech-recognition.ts
+│           │   └── chat-messages.svelte
 │           ├── settings/ # Overlay settings UI (dialog + panes own their state)
 │           │   ├── settings-dialog.svelte       # Category nav only; prefetches session
 │           │   ├── appearance-settings.svelte

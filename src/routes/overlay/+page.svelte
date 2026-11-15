@@ -27,9 +27,6 @@
 	const chat = new Chat();
 
 	let ready = $state(false);
-	let chatInput = $state<{ toggleDictationFromShortcut: () => void } | null>(
-		null,
-	);
 
 	onMount(() => {
 		let cancelled = false;
@@ -56,21 +53,14 @@
 
 		void (async () => {
 			const webview = getCurrentWebviewWindow();
-			const dictationUnlisten = await webview.listen(
-				"shortcut-dictation",
-				() => {
-					chatInput?.toggleDictationFromShortcut();
-				},
-			);
 			const newChatUnlisten = await webview.listen("shortcut-new-chat", () => {
 				chat.newChat();
 			});
 			if (cancelled) {
-				dictationUnlisten();
 				newChatUnlisten();
 				return;
 			}
-			unlisteners.push(dictationUnlisten, newChatUnlisten);
+			unlisteners.push(newChatUnlisten);
 		})();
 
 		// Listen on the document root so portaled UI (settings dialog, menus)
@@ -154,11 +144,7 @@
 		</section>
 
 		<div class="shrink-0 px-3 pt-1">
-			<ChatInput
-				bind:this={chatInput}
-				hasMessages={chat.hasMessages}
-				onsend={chat.send}
-			/>
+			<ChatInput hasMessages={chat.hasMessages} onsend={chat.send} />
 		</div>
 		<footer class="flex items-center justify-end pb-1.5 px-1.5">
 			<Move3dIcon

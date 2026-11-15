@@ -7,7 +7,6 @@ import { invoke } from "@tauri-apps/api/core";
 export const DEFAULT_SHORTCUTS = {
 	overlayVisibility: "Control+Space",
 	overlayInteractive: "Shift+Space",
-	dictation: "Control+Shift+Space",
 	newChat: "Control+Shift+N",
 } as const;
 
@@ -24,10 +23,6 @@ const SHORTCUT_COMMANDS: Record<
 	overlayInteractive: {
 		get: "get_overlay_interactive_shortcut",
 		set: "set_overlay_interactive_shortcut",
-	},
-	dictation: {
-		get: "get_dictation_shortcut",
-		set: "set_dictation_shortcut",
 	},
 	newChat: {
 		get: "get_new_chat_shortcut",
@@ -71,16 +66,6 @@ export async function setOverlayInteractiveShortcut(
 	shortcut: string,
 ): Promise<string> {
 	return setShortcut("overlayInteractive", shortcut);
-}
-
-/** Stored override, else Rust default. Falls back to the default on failure. */
-export async function loadDictationShortcut(): Promise<string> {
-	return loadShortcut("dictation");
-}
-
-/** Remap the dictation toggle shortcut via Rust (re-registers globally). */
-export async function setDictationShortcut(shortcut: string): Promise<string> {
-	return setShortcut("dictation", shortcut);
 }
 
 /** Stored override, else Rust default. Falls back to the default on failure. */

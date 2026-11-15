@@ -8,8 +8,8 @@ use tauri::{AppHandle, Manager};
 use tauri_plugin_global_shortcut::GlobalShortcutExt;
 
 use super::handlers::{
-    on_dictation_shortcut, on_new_chat_shortcut, on_overlay_interactive_shortcut,
-    on_overlay_visibility_shortcut, ShortcutHandler,
+    on_new_chat_shortcut, on_overlay_interactive_shortcut, on_overlay_visibility_shortcut,
+    ShortcutHandler,
 };
 use super::kinds::ShortcutKind;
 
@@ -40,7 +40,7 @@ struct ShortcutBinding {
     handler: ShortcutHandler,
 }
 
-const BINDINGS: [ShortcutBinding; 4] = [
+const BINDINGS: [ShortcutBinding; 3] = [
     ShortcutBinding {
         kind: ShortcutKind::OverlayVisibility,
         conflict_label: "Show / hide overlay",
@@ -50,11 +50,6 @@ const BINDINGS: [ShortcutBinding; 4] = [
         kind: ShortcutKind::OverlayInteractive,
         conflict_label: "Interactive mode",
         handler: on_overlay_interactive_shortcut,
-    },
-    ShortcutBinding {
-        kind: ShortcutKind::Dictation,
-        conflict_label: "Dictation",
-        handler: on_dictation_shortcut,
     },
     ShortcutBinding {
         kind: ShortcutKind::NewChat,

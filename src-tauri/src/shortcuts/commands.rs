@@ -19,12 +19,6 @@ pub fn get_overlay_interactive_shortcut(app: AppHandle) -> String {
 
 /// Stored override, else default.
 #[tauri::command]
-pub fn get_dictation_shortcut(app: AppHandle) -> String {
-    ShortcutKind::Dictation.load(&app)
-}
-
-/// Stored override, else default.
-#[tauri::command]
 pub fn get_new_chat_shortcut(app: AppHandle) -> String {
     ShortcutKind::NewChat.load(&app)
 }
@@ -42,12 +36,6 @@ pub fn set_overlay_interactive_shortcut(
     shortcut: String,
 ) -> Result<String, String> {
     remap_shortcut(&app, ShortcutKind::OverlayInteractive, shortcut)
-}
-
-/// Remap the dictation toggle shortcut. Does not enable/disable the feature.
-#[tauri::command]
-pub fn set_dictation_shortcut(app: AppHandle, shortcut: String) -> Result<String, String> {
-    remap_shortcut(&app, ShortcutKind::Dictation, shortcut)
 }
 
 /// Remap the new-chat shortcut. Does not enable/disable the feature.

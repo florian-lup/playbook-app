@@ -9,13 +9,12 @@
 	import {
 		formatAcceleratorForDisplay,
 		keyboardEventToAccelerator,
-		setDictationShortcut,
 		setNewChatShortcut,
 		setOverlayInteractiveShortcut,
 		setOverlayVisibilityShortcut,
 	} from "$lib/settings/shortcuts";
 
-	type ShortcutId = "visibility" | "interactive" | "dictation" | "newChat";
+	type ShortcutId = "visibility" | "interactive" | "newChat";
 
 	const SHORTCUTS: {
 		id: ShortcutId;
@@ -36,12 +35,6 @@
 			save: setOverlayInteractiveShortcut,
 		},
 		{
-			id: "dictation",
-			label: "Dictation",
-			description: "Start or stop voice dictation",
-			save: setDictationShortcut,
-		},
-		{
 			id: "newChat",
 			label: "New chat",
 			description: "Clear the current conversation",
@@ -52,7 +45,6 @@
 	let ready = $state(false);
 	let overlayVisibilityShortcut = $state("");
 	let overlayInteractiveShortcut = $state("");
-	let dictationShortcut = $state("");
 	let newChatShortcut = $state("");
 	let recording = $state<ShortcutId | null>(null);
 	let pending = $state(false);
@@ -65,7 +57,6 @@
 			if (cancelled) return;
 			overlayVisibilityShortcut = snapshot.overlayVisibility;
 			overlayInteractiveShortcut = snapshot.overlayInteractive;
-			dictationShortcut = snapshot.dictation;
 			newChatShortcut = snapshot.newChat;
 			ready = true;
 		})();
@@ -81,8 +72,6 @@
 				return overlayVisibilityShortcut;
 			case "interactive":
 				return overlayInteractiveShortcut;
-			case "dictation":
-				return dictationShortcut;
 			case "newChat":
 				return newChatShortcut;
 		}
@@ -95,9 +84,6 @@
 				break;
 			case "interactive":
 				overlayInteractiveShortcut = value;
-				break;
-			case "dictation":
-				dictationShortcut = value;
 				break;
 			case "newChat":
 				newChatShortcut = value;

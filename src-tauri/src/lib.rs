@@ -14,9 +14,8 @@ use overlay::{
     release_overlay_focus, set_always_on_top, set_launch_hidden, set_overlay_monitor, show_overlay,
 };
 use shortcuts::{
-    get_dictation_shortcut, get_new_chat_shortcut, get_overlay_interactive_shortcut,
-    get_overlay_visibility_shortcut, set_dictation_shortcut, set_new_chat_shortcut,
-    set_overlay_interactive_shortcut, set_overlay_visibility_shortcut,
+    get_new_chat_shortcut, get_overlay_interactive_shortcut, get_overlay_visibility_shortcut,
+    set_new_chat_shortcut, set_overlay_interactive_shortcut, set_overlay_visibility_shortcut,
 };
 use window::show_auth;
 
@@ -56,11 +55,9 @@ pub fn run() {
             set_overlay_monitor,
             get_overlay_visibility_shortcut,
             get_overlay_interactive_shortcut,
-            get_dictation_shortcut,
             get_new_chat_shortcut,
             set_overlay_visibility_shortcut,
             set_overlay_interactive_shortcut,
-            set_dictation_shortcut,
             set_new_chat_shortcut,
             enable_overlay_focus,
             release_overlay_focus,

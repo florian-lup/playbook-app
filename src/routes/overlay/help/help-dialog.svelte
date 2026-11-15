@@ -24,7 +24,7 @@
 		},
 		{
 			title: "Chat",
-			body: `Ask questions in the input below. ${formatAcceleratorForDisplay(DEFAULT_SHORTCUTS.dictation)} starts dictation; ${formatAcceleratorForDisplay(DEFAULT_SHORTCUTS.newChat)} starts a new chat.`,
+			body: `Ask questions in the input below. ${formatAcceleratorForDisplay(DEFAULT_SHORTCUTS.newChat)} starts a new chat.`,
 		},
 		{
 			title: "Move & settings",
