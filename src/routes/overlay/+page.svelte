@@ -12,6 +12,7 @@
 		loadSoundEffects,
 	} from "$lib/settings/system";
 	import { Chat } from "./chat/chat.svelte";
+	import ChatHistory from "./chat/chat-history.svelte";
 	import ChatInput from "./chat/chat-input.svelte";
 	import ChatMessages from "./chat/chat-messages.svelte";
 	import {
@@ -48,6 +49,7 @@
 			} catch {
 				// Window API may be unavailable during teardown.
 			}
+			if (cancelled) return;
 			if (session) ready = true;
 		})();
 
@@ -120,6 +122,17 @@
 				>
 					<SquarePenIcon />
 				</Button>
+				<ChatHistory
+					conversations={chat.conversations}
+					activeId={chat.conversationId}
+					loading={chat.historyLoading}
+					loadingMore={chat.historyLoadingMore}
+					hasMore={chat.hasMoreHistory}
+					onselect={chat.open}
+					ondelete={chat.remove}
+					onrefresh={chat.refreshHistory}
+					onloadmore={chat.loadMoreHistory}
+				/>
 				<SettingsDialog />
 				<HelpDialog />
 				<SessionMenu onerror={chat.setError} />
@@ -139,6 +152,9 @@
 		>
 			{#if chat.error}
 				<p class="text-destructive">{chat.error}</p>
+			{/if}
+			{#if chat.messagesLoading}
+				<p class="text-muted-foreground">Loading chat…</p>
 			{/if}
 			<ChatMessages messages={chat.messages} />
 		</section>

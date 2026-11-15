@@ -7,7 +7,7 @@
 		onsend,
 	}: {
 		hasMessages?: boolean;
-		onsend?: (message: string) => void;
+		onsend?: (message: string) => boolean | void;
 	} = $props();
 
 	let message = $state("");
@@ -17,7 +17,7 @@
 	function send() {
 		const trimmed = message.trim();
 		if (!trimmed) return;
-		onsend?.(trimmed);
+		if (onsend?.(trimmed) === false) return;
 		// Blur before clearing so disabling the submit button does not
 		// move focus into the textarea.
 		if (document.activeElement instanceof HTMLElement) {
