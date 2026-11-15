@@ -5,6 +5,9 @@ use sysinfo::{ProcessesToUpdate, System, UpdateKind};
 /// Snapshot of a running process used by platform matchers.
 #[derive(Debug, Clone)]
 pub(crate) struct RunningProcess {
+    pub(crate) pid: u32,
+    /// Process start time, seconds since the Unix epoch.
+    pub(crate) start_time: u64,
     pub(crate) name: String,
     pub(crate) path: PathBuf,
 }
@@ -22,6 +25,8 @@ pub(crate) fn list_processes() -> Vec<RunningProcess> {
         .filter_map(|proc_| {
             let path = proc_.exe()?.to_path_buf();
             Some(RunningProcess {
+                pid: proc_.pid().as_u32(),
+                start_time: proc_.start_time(),
                 name: proc_.name().to_string_lossy().into_owned(),
                 path,
             })

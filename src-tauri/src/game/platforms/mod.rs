@@ -9,10 +9,16 @@ fn is_helper(proc: &RunningProcess) -> bool {
     // Other platforms: `|| steam::is_helper(proc)` etc.
 }
 
-/// Run platform matchers and return the first matching game.
-pub(crate) fn detect_from_processes(processes: &[RunningProcess]) -> Option<DetectedGame> {
+/// Run platform matchers and return the active game.
+///
+/// `foreground_pid` is the process in front (the previous one while the overlay
+/// itself holds focus). Matchers use it when more than one game is running.
+pub(crate) fn detect_from_processes(
+    processes: &[RunningProcess],
+    foreground_pid: Option<u32>,
+) -> Option<DetectedGame> {
     let candidates: Vec<&RunningProcess> = processes.iter().filter(|p| !is_helper(p)).collect();
 
-    battlenet::detect(&candidates)
-    // Other platforms: `.or_else(|| steam::detect(&candidates))`
+    battlenet::detect(&candidates, foreground_pid)
+    // Other platforms: `.or_else(|| steam::detect(&candidates, foreground_pid))`
 }

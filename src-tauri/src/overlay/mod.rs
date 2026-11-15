@@ -12,6 +12,7 @@ mod visibility;
 pub(crate) use click_through::{apply_click_through_state, toggle_interactive_mode, ClickThrough};
 pub(crate) use create::create_overlay_window;
 pub use create::show_overlay;
+pub(crate) use focus::external_foreground_pid;
 pub(crate) use focus::PrevForeground;
 pub use focus::{enable_overlay_focus, release_overlay_focus};
 pub use placement::{get_overlay_monitor, list_monitors, set_overlay_monitor};

@@ -134,6 +134,62 @@ fn restore_previous_foreground(overlay: &WebviewWindow) -> Result<(), String> {
     Ok(())
 }
 
+/// Process in front of the user.
+///
+/// When this app holds the foreground (the overlay took focus), use the window
+/// recorded before that focus change instead of our own process.
+#[cfg(windows)]
+pub(crate) fn external_foreground_pid(app: &AppHandle) -> Option<u32> {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::System::Threading::GetCurrentProcessId;
+    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, IsWindow};
+
+    let ours = unsafe { GetCurrentProcessId() };
+    let foreground = unsafe { GetForegroundWindow() };
+    let foreground_pid = window_process_id(foreground)?;
+    if foreground_pid != ours {
+        return Some(foreground_pid);
+    }
+
+    let saved = {
+        let state = app.try_state::<PrevForeground>()?;
+        state.0.lock().ok().and_then(|guard| *guard)
+    }
+    .filter(|&raw| raw != 0)?;
+
+    let hwnd = HWND(saved as *mut _);
+    if !unsafe { IsWindow(Some(hwnd)).as_bool() } {
+        return None;
+    }
+    let pid = window_process_id(hwnd)?;
+    if pid == ours {
+        None
+    } else {
+        Some(pid)
+    }
+}
+
+#[cfg(not(windows))]
+pub(crate) fn external_foreground_pid(_app: &AppHandle) -> Option<u32> {
+    None
+}
+
+#[cfg(windows)]
+fn window_process_id(hwnd: windows::Win32::Foundation::HWND) -> Option<u32> {
+    use windows::Win32::UI::WindowsAndMessaging::GetWindowThreadProcessId;
+
+    if hwnd.0.is_null() {
+        return None;
+    }
+    let mut pid = 0u32;
+    unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
+    if pid == 0 {
+        None
+    } else {
+        Some(pid)
+    }
+}
+
 /// Remember the current foreground app (if not us), then enable overlay focus.
 #[tauri::command]
 pub fn enable_overlay_focus(app: AppHandle) -> Result<(), String> {

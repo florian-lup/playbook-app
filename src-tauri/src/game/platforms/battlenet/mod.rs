@@ -28,17 +28,42 @@ pub(crate) fn is_helper(proc: &RunningProcess) -> bool {
 }
 
 /// Match running processes to installed Battle.net products (Agent files loaded once).
-pub(crate) fn detect(processes: &[&RunningProcess]) -> Option<DetectedGame> {
+///
+/// A shared install (WoW flavors) can match more than one client. Prefer the
+/// foreground process, then the one that started most recently.
+pub(crate) fn detect(
+    processes: &[&RunningProcess],
+    foreground_pid: Option<u32>,
+) -> Option<DetectedGame> {
     let products = load_installed_products();
     if products.is_empty() {
         return None;
     }
 
     let names = load_display_names();
-    processes
+    let matches = processes
         .iter()
         .copied()
-        .find_map(|proc| match_process(proc, &products, &names))
+        .filter_map(|proc| match_process(proc, &products, &names).map(|game| (proc, game)))
+        .collect();
+    select_match(matches, foreground_pid)
+}
+
+/// Foreground client wins. Otherwise the latest start time, with pid as a tie-break
+/// so process-list order cannot flip the label.
+fn select_match(
+    matches: Vec<(&RunningProcess, DetectedGame)>,
+    foreground_pid: Option<u32>,
+) -> Option<DetectedGame> {
+    if let Some(pid) = foreground_pid {
+        if let Some((_, game)) = matches.iter().find(|(proc, _)| proc.pid == pid) {
+            return Some(game.clone());
+        }
+    }
+    matches
+        .into_iter()
+        .max_by_key(|(proc, _)| (proc.start_time, proc.pid))
+        .map(|(_, game)| game)
 }
 
 fn match_process(
@@ -79,21 +104,28 @@ fn find_product_for_path<'a>(
         return None;
     }
 
-    // Shared install parents (e.g. WoW flavors): `.flavor.info` next to the client
-    // names the product code Blizzard assigned to that folder.
-    if matches.len() > 1 {
-        if let Some(flavor) = read_flavor_info(process_path) {
-            if let Some(best) = matches.iter().copied().find(|p| {
-                p.product_code.eq_ignore_ascii_case(&flavor) || p.uid.eq_ignore_ascii_case(&flavor)
-            }) {
-                return Some(best);
-            }
-        }
+    // A longer install path is a more specific product. Equal lengths mean flavors
+    // sharing one folder (retail / forever / classic).
+    let deepest = matches
+        .iter()
+        .map(|product| product.install_path.as_os_str().len())
+        .max()?;
+    let tied: Vec<_> = matches
+        .into_iter()
+        .filter(|product| product.install_path.as_os_str().len() == deepest)
+        .collect();
+
+    if tied.len() == 1 {
+        return Some(tied[0]);
     }
 
-    matches
-        .into_iter()
-        .max_by_key(|p| p.install_path.as_os_str().len())
+    // `.flavor.info` next to the client names the product. The shared launcher
+    // has none, so it must not be labeled as an arbitrary flavor.
+    let flavor = read_flavor_info(process_path)?;
+    tied.into_iter().find(|product| {
+        product.product_code.eq_ignore_ascii_case(&flavor)
+            || product.uid.eq_ignore_ascii_case(&flavor)
+    })
 }
 
 /// Walk parents of the running exe looking for `.flavor.info` (WoW client folders).
@@ -124,6 +156,116 @@ fn parse_flavor_info(text: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn installed(code: &str, path: &Path) -> InstalledProduct {
+        InstalledProduct {
+            uid: code.to_string(),
+            product_code: code.to_string(),
+            install_path: path.to_path_buf(),
+            version: Some("1.0.0".into()),
+            installed: true,
+            playable: true,
+        }
+    }
+
+    fn running(pid: u32, start_time: u64) -> RunningProcess {
+        RunningProcess {
+            pid,
+            start_time,
+            name: "Wow.exe".into(),
+            path: PathBuf::from("Wow.exe"),
+        }
+    }
+
+    fn detected(id: &str, name: &str) -> DetectedGame {
+        DetectedGame {
+            id: id.into(),
+            name: name.into(),
+            version: None,
+            platform: "battlenet".into(),
+        }
+    }
+
+    #[test]
+    fn shared_root_without_flavor_is_skipped() {
+        let dir = std::env::temp_dir().join(format!("playbook-flavor-skip-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let exe = dir.join("World of Warcraft Launcher.exe");
+        let products = [installed("wow", &dir), installed("wowf", &dir)];
+        let found = find_product_for_path(&products, &exe);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(found.is_none());
+    }
+
+    #[test]
+    fn flavor_file_picks_that_product() {
+        let dir = std::env::temp_dir().join(format!("playbook-flavor-pick-{}", std::process::id()));
+        let flavor_dir = dir.join("_forever_");
+        std::fs::create_dir_all(&flavor_dir).unwrap();
+        std::fs::write(
+            flavor_dir.join(".flavor.info"),
+            "Product Flavor!STRING:0\nwowf",
+        )
+        .unwrap();
+        let exe = flavor_dir.join("Wow.exe");
+        let products = [installed("wow", &dir), installed("wowf", &dir)];
+        let found =
+            find_product_for_path(&products, &exe).map(|product| product.product_code.clone());
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(found.as_deref(), Some("wowf"));
+    }
+
+    #[test]
+    fn single_install_matches_without_flavor() {
+        let dir = PathBuf::from(r"C:\Games\Hearthstone");
+        let exe = dir.join("Hearthstone.exe");
+        let products = [installed("hsb", &dir)];
+        let found = find_product_for_path(&products, &exe);
+        assert_eq!(
+            found.map(|product| product.product_code.as_str()),
+            Some("hsb")
+        );
+    }
+
+    #[test]
+    fn foreground_client_wins_over_newer_process() {
+        let retail = running(10, 100);
+        let forever = running(20, 200);
+        let matches = vec![
+            (
+                &retail,
+                detected("battlenet:wow", "World of Warcraft Retail"),
+            ),
+            (
+                &forever,
+                detected("battlenet:wowf", "World of Warcraft Forever"),
+            ),
+        ];
+        assert_eq!(
+            select_match(matches, Some(10)).map(|game| game.id),
+            Some("battlenet:wow".into())
+        );
+    }
+
+    #[test]
+    fn newest_client_wins_when_foreground_is_neither() {
+        let retail = running(10, 100);
+        let forever = running(20, 200);
+        let matches = vec![
+            (
+                &retail,
+                detected("battlenet:wow", "World of Warcraft Retail"),
+            ),
+            (
+                &forever,
+                detected("battlenet:wowf", "World of Warcraft Forever"),
+            ),
+        ];
+        assert_eq!(
+            select_match(matches, Some(99)).map(|game| game.id),
+            Some("battlenet:wowf".into())
+        );
+    }
 
     #[test]
     fn shortens_hearthstone_style_version() {
