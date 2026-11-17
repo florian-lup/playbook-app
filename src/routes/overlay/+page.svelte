@@ -5,6 +5,7 @@
 	import SquarePenIcon from "@lucide/svelte/icons/square-pen";
 	import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 	import { Button } from "$lib/components/ui/button/index.js";
+	import * as Tooltip from "$lib/components/ui/tooltip/index.js";
 	import { ensureValidSession } from "$lib/auth/session";
 	import {
 		applyAlwaysOnTop,
@@ -105,69 +106,113 @@
 	<main
 		class="overlay-panel m-0 flex h-full flex-col overflow-hidden overscroll-none rounded-lg text-sm text-foreground"
 	>
-		<header class="flex shrink-0 items-center justify-between gap-2 px-3 py-2">
-			<div class="flex min-w-0 items-center gap-2">
-				<img src="/favicon.png" alt="Playbook" class="size-5 shrink-0" />
-				<GameStatus />
-			</div>
-			<div class="flex shrink-0 items-center gap-1">
-				<Button
-					type="button"
-					variant="ghost"
-					size="icon-sm"
-					class="rounded-md"
-					aria-label="New chat"
-					disabled={!chat.hasMessages}
-					onclick={() => chat.newChat()}
-				>
-					<SquarePenIcon />
-				</Button>
-				<ChatHistory
-					conversations={chat.conversations}
-					activeId={chat.conversationId}
-					loading={chat.historyLoading}
-					loadingMore={chat.historyLoadingMore}
-					hasMore={chat.hasMoreHistory}
-					onselect={chat.open}
-					ondelete={chat.remove}
-					onrefresh={chat.refreshHistory}
-					onloadmore={chat.loadMoreHistory}
-				/>
-				<SettingsDialog />
-				<HelpDialog />
-				<SessionMenu onerror={chat.setError} />
-				<div
-					data-tauri-drag-region
-					class="flex items-center rounded p-1 text-muted-foreground/60"
-					aria-label="Drag to move window"
-				>
-					<GripIcon class="pointer-events-none size-4" aria-hidden="true" />
+		<Tooltip.Provider>
+			<header class="flex shrink-0 items-center justify-between gap-2 px-3 py-2">
+				<div class="flex min-w-0 items-center gap-2">
+					<img src="/favicon.png" alt="Playbook" class="size-5 shrink-0" />
+					<GameStatus />
 				</div>
+				<div class="flex shrink-0 items-center gap-1">
+					<Tooltip.Root>
+						<Tooltip.Trigger>
+							{#snippet child({ props })}
+								<!-- Disabled buttons ignore hover, so the span keeps the tooltip. -->
+								{@const { tabindex: _tabindex, ...triggerProps } = props}
+								<span {...triggerProps} class="inline-flex">
+									<Button
+										type="button"
+										variant="ghost"
+										size="icon-sm"
+										class="rounded-md"
+										aria-label="New chat"
+										disabled={!chat.hasMessages}
+										onclick={() => chat.newChat()}
+									>
+										<SquarePenIcon />
+									</Button>
+								</span>
+							{/snippet}
+						</Tooltip.Trigger>
+						<Tooltip.Content side="bottom">
+							<p>New chat</p>
+						</Tooltip.Content>
+					</Tooltip.Root>
+					<ChatHistory
+						conversations={chat.conversations}
+						activeId={chat.conversationId}
+						loading={chat.historyLoading}
+						loadingMore={chat.historyLoadingMore}
+						hasMore={chat.hasMoreHistory}
+						loaded={chat.historyLoaded}
+						error={chat.historyError}
+						onselect={chat.open}
+						ondelete={chat.remove}
+						onrefresh={chat.refreshHistory}
+						onloadmore={chat.loadMoreHistory}
+					/>
+					<SettingsDialog />
+					<HelpDialog />
+					<SessionMenu onerror={chat.setError} />
+					<Tooltip.Root>
+						<Tooltip.Trigger>
+							{#snippet child({ props })}
+								<div
+									{...props}
+									data-tauri-drag-region
+									class="flex items-center rounded p-1 text-muted-foreground/60"
+									aria-label="Drag to move window"
+								>
+									<GripIcon
+										class="pointer-events-none size-4"
+										aria-hidden="true"
+									/>
+								</div>
+							{/snippet}
+						</Tooltip.Trigger>
+						<Tooltip.Content side="bottom">
+							<p>Drag to move window</p>
+						</Tooltip.Content>
+					</Tooltip.Root>
+				</div>
+			</header>
+
+			<section
+				class="flex min-h-0 flex-1 flex-col overflow-y-auto chat-scrollbar px-3 pb-2"
+				aria-label="Chat messages"
+			>
+				{#if chat.error}
+					<p class="text-destructive">{chat.error}</p>
+				{/if}
+				{#if chat.messagesLoading}
+					<p class="text-muted-foreground">Loading chat…</p>
+				{/if}
+				<ChatMessages messages={chat.messages} />
+			</section>
+
+			<div class="shrink-0 px-3 pt-1">
+				<ChatInput hasMessages={chat.hasMessages} onsend={chat.send} />
 			</div>
-		</header>
-
-		<section
-			class="flex min-h-0 flex-1 flex-col overflow-y-auto chat-scrollbar px-3 pb-2"
-			aria-label="Chat messages"
-		>
-			{#if chat.error}
-				<p class="text-destructive">{chat.error}</p>
-			{/if}
-			{#if chat.messagesLoading}
-				<p class="text-muted-foreground">Loading chat…</p>
-			{/if}
-			<ChatMessages messages={chat.messages} />
-		</section>
-
-		<div class="shrink-0 px-3 pt-1">
-			<ChatInput hasMessages={chat.hasMessages} onsend={chat.send} />
-		</div>
-		<footer class="flex items-center justify-end pb-1.5 px-1.5">
-			<Move3dIcon
-				class="size-3 -rotate-90 text-muted-foreground/60"
-				aria-hidden="true"
-			/>
-			<span class="sr-only">Window can be resized</span>
-		</footer>
+			<footer class="flex items-center justify-end">
+				<Tooltip.Root>
+					<Tooltip.Trigger>
+						{#snippet child({ props })}
+							<div
+								{...props}
+								class="px-1.5 pb-1.5"
+								aria-label="Window can be resized"
+							>
+								<Move3dIcon
+									class="pointer-events-none size-3 -rotate-90 text-muted-foreground/60"
+									aria-hidden="true"
+								/>
+							</div>
+						{/snippet}
+					</Tooltip.Trigger>
+					<Tooltip.Content side="top" align="end">
+						<p>Window can be resized</p>
+					</Tooltip.Content>
+				</Tooltip.Root>
+			</footer>
+		</Tooltip.Provider>
 	</main>
 {/if}

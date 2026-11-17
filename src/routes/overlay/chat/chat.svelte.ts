@@ -29,12 +29,16 @@ export class Chat {
 	error = $state<string | null>(null);
 	/** True while a selected conversation's messages are loading. */
 	messagesLoading = $state(false);
-	/** True while the history dialog is refreshing its first page. */
+	/** True while the first history page is loading. */
 	historyLoading = $state(false);
 	/** True while an older history page is loading. */
 	historyLoadingMore = $state(false);
 	/** Whether another page of older chats is available. */
 	hasMoreHistory = $state(false);
+	/** The first history page has been loaded for this session. */
+	historyLoaded = $state(false);
+	/** Shown in the history dialog when a history fetch fails. */
+	historyError = $state<string | null>(null);
 
 	/** Last server row already loaded. The next page starts after this. */
 	#historyCursor: ConversationCursor | null = null;
@@ -54,11 +58,15 @@ export class Chat {
 	hasMessages = $derived(this.messages.length > 0);
 
 	refreshHistory = async (): Promise<void> => {
+		if (this.historyLoaded || this.historyLoading) return;
+
 		this.historyLoading = true;
+		this.historyError = null;
 		try {
 			this.#setHistory(await listConversations(), "replace");
+			this.historyLoaded = true;
 		} catch (error) {
-			this.error = reportChatError(error, "Couldn't load chat history");
+			this.historyError = reportChatError(error, "Couldn't load chat history");
 		} finally {
 			this.historyLoading = false;
 		}
@@ -74,10 +82,11 @@ export class Chat {
 		}
 
 		this.historyLoadingMore = true;
+		this.historyError = null;
 		try {
 			this.#setHistory(await listConversations(this.#historyCursor), "append");
 		} catch (error) {
-			this.error = reportChatError(error, "Couldn't load more chats");
+			this.historyError = reportChatError(error, "Couldn't load more chats");
 		} finally {
 			this.historyLoadingMore = false;
 		}
@@ -107,9 +116,7 @@ export class Chat {
 	remove = async (id: string): Promise<void> => {
 		try {
 			await deleteConversation(id);
-			this.conversations = this.conversations.filter(
-				(conversation) => conversation.id !== id,
-			);
+			this.#forgetConversation(id);
 			if (this.conversationId === id) this.newChat();
 		} catch (error) {
 			this.error = reportChatError(error, "Couldn't delete that chat");
@@ -179,10 +186,7 @@ export class Chat {
 		void persisted.catch((error) => {
 			const stillHere = this.conversationId === conversationId;
 			if (creating) {
-				this.#pendingHistoryIds.delete(conversationId);
-				this.conversations = this.conversations.filter(
-					(conversation) => conversation.id !== conversationId,
-				);
+				this.#forgetConversation(conversationId);
 				if (stillHere) {
 					this.conversationId = null;
 					this.messages = [];
@@ -291,6 +295,18 @@ export class Chat {
 				console.error("[chat]", error);
 			}
 		}
+	}
+
+	/**
+	 * Drops a row from the loaded list. When that empties the list and older
+	 * pages remain, loads the next page so those chats stay reachable.
+	 */
+	#forgetConversation(id: string): void {
+		this.#pendingHistoryIds.delete(id);
+		this.conversations = this.conversations.filter(
+			(conversation) => conversation.id !== id,
+		);
+		if (this.conversations.length === 0) void this.loadMoreHistory();
 	}
 
 	#touchConversation(id: string): void {

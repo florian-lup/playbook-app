@@ -4,6 +4,7 @@
 	import RotateCwIcon from "@lucide/svelte/icons/rotate-cw";
 	import { exit, relaunch } from "@tauri-apps/plugin-process";
 	import { Button, buttonVariants } from "$lib/components/ui/button/index.js";
+	import * as Tooltip from "$lib/components/ui/tooltip/index.js";
 	import * as Popover from "$lib/components/ui/popover/index.js";
 	import { Separator } from "$lib/components/ui/separator/index.js";
 	import { cn } from "$lib/utils.js";
@@ -51,16 +52,26 @@
 </script>
 
 <Popover.Root bind:open>
-	<Popover.Trigger
-		class={cn(
-			buttonVariants({ variant: "ghost", size: "icon-sm" }),
-			"rounded-md",
-		)}
-		aria-label="Session menu"
-		disabled={loading}
-	>
-		<PowerIcon />
-	</Popover.Trigger>
+	<Tooltip.Root>
+		<Tooltip.Trigger>
+			{#snippet child({ props })}
+				<Popover.Trigger
+					{...props}
+					class={cn(
+						buttonVariants({ variant: "ghost", size: "icon-sm" }),
+						"rounded-md",
+					)}
+					aria-label="Session menu"
+					disabled={loading}
+				>
+					<PowerIcon />
+				</Popover.Trigger>
+			{/snippet}
+		</Tooltip.Trigger>
+		<Tooltip.Content side="bottom">
+			<p>Session menu</p>
+		</Tooltip.Content>
+	</Tooltip.Root>
 	<Popover.Content
 		align="end"
 		class="w-44 gap-1 p-1 rounded-lg shadow-none ring-0"

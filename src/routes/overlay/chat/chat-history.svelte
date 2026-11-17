@@ -2,7 +2,10 @@
 	import HistoryIcon from "@lucide/svelte/icons/history";
 	import Trash2Icon from "@lucide/svelte/icons/trash-2";
 	import { Button, buttonVariants } from "$lib/components/ui/button/index.js";
+	import * as Tooltip from "$lib/components/ui/tooltip/index.js";
 	import * as Dialog from "$lib/components/ui/dialog/index.js";
+	import { Separator } from "$lib/components/ui/separator/index.js";
+	import { Spinner } from "$lib/components/ui/spinner/index.js";
 	import { cn } from "$lib/utils.js";
 	import type { ConversationSummary } from "./persistence";
 
@@ -12,6 +15,8 @@
 		loading = false,
 		loadingMore = false,
 		hasMore = false,
+		loaded = false,
+		error = null,
 		onselect,
 		ondelete,
 		onrefresh,
@@ -22,6 +27,8 @@
 		loading?: boolean;
 		loadingMore?: boolean;
 		hasMore?: boolean;
+		loaded?: boolean;
+		error?: string | null;
 		onselect?: (id: string) => void;
 		ondelete?: (id: string) => void;
 		onrefresh?: () => void | Promise<void>;
@@ -32,17 +39,12 @@
 	let opening = false;
 
 	async function showHistory() {
-		if (opening) return;
+		if (opening || loading) return;
 		opening = true;
 		try {
-			// The first open of a session has no rows yet. Wait for them so the
-			// dialog does not flash the empty state and then swap in the list.
-			if (conversations.length === 0) {
-				await onrefresh?.();
-			} else {
-				void onrefresh?.();
-			}
-			open = true;
+			// Load the first page on click. Later opens reuse the list already in memory.
+			if (!loaded) await onrefresh?.();
+			if (loaded || error) open = true;
 		} finally {
 			opening = false;
 		}
@@ -56,9 +58,7 @@
 		today.setHours(0, 0, 0, 0);
 		const day = new Date(date);
 		day.setHours(0, 0, 0, 0);
-		const diffDays = Math.round(
-			(today.getTime() - day.getTime()) / 86_400_000,
-		);
+		const diffDays = Math.round((today.getTime() - day.getTime()) / 86_400_000);
 		if (diffDays === 0) return "Today";
 		if (diffDays === 1) return "Yesterday";
 		return date.toLocaleDateString(undefined, {
@@ -95,18 +95,48 @@
 	}
 </script>
 
+{#snippet loadMore()}
+	{#if hasMore}
+		<Button
+			type="button"
+			variant="outline"
+			size="sm"
+			class="w-full rounded-md"
+			disabled={loadingMore}
+			onclick={() => onloadmore?.()}
+		>
+			{loadingMore ? "Loading…" : "Load more"}
+		</Button>
+	{/if}
+{/snippet}
+
 <Dialog.Root bind:open>
-	<Button
-		type="button"
-		variant="ghost"
-		size="icon-sm"
-		class="rounded-md"
-		aria-label="Chat history"
-		disabled={loading && conversations.length === 0}
-		onclick={showHistory}
-	>
-		<HistoryIcon />
-	</Button>
+	{#if loading}
+		<span
+			class="inline-flex size-7 items-center justify-center"
+			role="status"
+			aria-label="Fetching conversations"
+		>
+			<Spinner aria-hidden="true" />
+		</span>
+	{:else}
+		<Tooltip.Root>
+			<Tooltip.Trigger
+				type="button"
+				class={cn(
+					buttonVariants({ variant: "ghost", size: "icon-sm" }),
+					"rounded-md",
+				)}
+				aria-label="Chat history"
+				onclick={showHistory}
+			>
+				<HistoryIcon />
+			</Tooltip.Trigger>
+			<Tooltip.Content side="bottom">
+				<p>Chat history</p>
+			</Tooltip.Content>
+		</Tooltip.Root>
+	{/if}
 	<Dialog.Content
 		class="max-h-[calc(100%-2rem)] min-w-0 overflow-x-hidden overflow-y-auto rounded-lg shadow-none ring-0 chat-scrollbar"
 	>
@@ -115,12 +145,23 @@
 			<Dialog.Description>Open a previous conversation.</Dialog.Description>
 		</Dialog.Header>
 
-		{#if loading && conversations.length === 0}
-			<p class="text-muted-foreground text-sm">Loading chats…</p>
+		{#if loadingMore && conversations.length === 0}
+			<div
+				class="flex items-center justify-center py-2"
+				role="status"
+				aria-label="Loading more chats"
+			>
+				<Spinner aria-hidden="true" />
+			</div>
 		{:else if conversations.length === 0}
-			<p class="text-muted-foreground text-sm">
-				No chats yet. Send a message to start one.
-			</p>
+			{#if error}
+				<p class="text-destructive text-sm">{error}</p>
+			{:else}
+				<p class="text-muted-foreground text-sm">
+					No chats yet. Send a message to start one.
+				</p>
+			{/if}
+			{@render loadMore()}
 		{:else}
 			<div class="flex min-w-0 flex-col gap-3">
 				{#each groups as [label, items] (label)}
@@ -128,6 +169,7 @@
 						<h3 class="text-muted-foreground px-2 text-xs font-medium">
 							{label}
 						</h3>
+						<Separator />
 						{#each items as conversation (conversation.id)}
 							<div
 								class={cn(
@@ -149,7 +191,7 @@
 									<span class="w-full truncate text-sm font-medium">
 										{conversation.title}
 									</span>
-									<span class="text-muted-foreground text-xs font-normal">
+									<span class="text-muted-foreground/60 text-xs font-normal">
 										{formatTime(conversation.updatedAt)}
 									</span>
 								</button>
@@ -157,7 +199,7 @@
 									type="button"
 									variant="ghost"
 									size="icon-sm"
-									class="text-muted-foreground -mr-1 shrink-0 rounded-md"
+									class="text-muted-foreground -mr-1 shrink-0 rounded-md hover:bg-transparent dark:hover:bg-transparent"
 									aria-label="Delete {conversation.title}"
 									onclick={() => ondelete?.(conversation.id)}
 								>
@@ -168,18 +210,10 @@
 					</section>
 				{/each}
 			</div>
-			{#if hasMore}
-				<Button
-					type="button"
-					variant="outline"
-					size="sm"
-					class="w-full rounded-md"
-					disabled={loadingMore}
-					onclick={() => onloadmore?.()}
-				>
-					{loadingMore ? "Loading…" : "Load more"}
-				</Button>
+			{#if error}
+				<p class="text-destructive text-sm">{error}</p>
 			{/if}
+			{@render loadMore()}
 		{/if}
 	</Dialog.Content>
 </Dialog.Root>

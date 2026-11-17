@@ -7,6 +7,7 @@
 	import SettingsIcon from "@lucide/svelte/icons/settings";
 	import type { Component } from "svelte";
 	import { Button, buttonVariants } from "$lib/components/ui/button/index.js";
+	import * as Tooltip from "$lib/components/ui/tooltip/index.js";
 	import * as Dialog from "$lib/components/ui/dialog/index.js";
 	import {
 		prefetchSettingsSession,
@@ -64,16 +65,26 @@
 </script>
 
 <Dialog.Root bind:open onOpenChange={handleOpenChange}>
-	<Dialog.Trigger
-		type="button"
-		class={cn(
-			buttonVariants({ variant: "ghost", size: "icon-sm" }),
-			"rounded-md",
-		)}
-		aria-label="Settings"
-	>
-		<SettingsIcon />
-	</Dialog.Trigger>
+	<Tooltip.Root>
+		<Tooltip.Trigger>
+			{#snippet child({ props })}
+				<Dialog.Trigger
+					{...props}
+					type="button"
+					class={cn(
+						buttonVariants({ variant: "ghost", size: "icon-sm" }),
+						"rounded-md",
+					)}
+					aria-label="Settings"
+				>
+					<SettingsIcon />
+				</Dialog.Trigger>
+			{/snippet}
+		</Tooltip.Trigger>
+		<Tooltip.Content side="bottom">
+			<p>Settings</p>
+		</Tooltip.Content>
+	</Tooltip.Root>
 	<Dialog.Content
 		class="max-h-[calc(100%-2rem)] overflow-y-auto rounded-lg shadow-none ring-0 chat-scrollbar"
 	>
