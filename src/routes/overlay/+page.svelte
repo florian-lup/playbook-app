@@ -125,7 +125,7 @@
 										size="icon-sm"
 										class="rounded-md"
 										aria-label="New chat"
-										disabled={!chat.hasMessages}
+										disabled={chat.isBlank}
 										onclick={() => chat.newChat()}
 									>
 										<SquarePenIcon />
