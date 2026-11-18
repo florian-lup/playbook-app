@@ -37,34 +37,48 @@
 
 	let open = $state(false);
 	let opening = false;
+	/**
+	 * Local midnight that "Today" and "Yesterday" are measured from.
+	 * Restamped on each open, because the list outlives the day it was loaded.
+	 */
+	let todayStart = $state(startOfDay(new Date()));
 
 	async function showHistory() {
 		if (opening || loading) return;
 		opening = true;
 		try {
-			// Load the first page on click. Later opens reuse the list already in memory.
-			if (!loaded) await onrefresh?.();
-			if (loaded || error) open = true;
+			// The first click loads the first page. Later opens reuse the list
+			// already in memory and only drop a stale error.
+			await onrefresh?.();
+			if (loaded || error) {
+				todayStart = startOfDay(new Date());
+				open = true;
+			}
 		} finally {
 			opening = false;
 		}
+	}
+
+	function startOfDay(date: Date): number {
+		return new Date(
+			date.getFullYear(),
+			date.getMonth(),
+			date.getDate(),
+		).getTime();
 	}
 
 	function dayLabel(iso: string): string {
 		const date = new Date(iso);
 		if (Number.isNaN(date.getTime())) return "Older";
 
-		const today = new Date();
-		today.setHours(0, 0, 0, 0);
-		const day = new Date(date);
-		day.setHours(0, 0, 0, 0);
-		const diffDays = Math.round((today.getTime() - day.getTime()) / 86_400_000);
+		const diffDays = Math.round((todayStart - startOfDay(date)) / 86_400_000);
 		if (diffDays === 0) return "Today";
 		if (diffDays === 1) return "Yesterday";
+		const thisYear = new Date(todayStart).getFullYear();
 		return date.toLocaleDateString(undefined, {
 			month: "short",
 			day: "numeric",
-			year: date.getFullYear() === today.getFullYear() ? undefined : "numeric",
+			year: date.getFullYear() === thisYear ? undefined : "numeric",
 		});
 	}
 

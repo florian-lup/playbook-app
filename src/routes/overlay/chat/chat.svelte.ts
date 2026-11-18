@@ -9,6 +9,7 @@ import {
 	insertMessage,
 	listConversations,
 	listMessages,
+	type MessageCursor,
 	type StoredMessage,
 } from "./persistence";
 
@@ -25,6 +26,9 @@ export type { ConversationSummary };
  * History is one keyset page at a time, then kept for the session.
  * Local creates stay in the list until a fetch actually returns them,
  * and deletes stay hidden if a fetch was already in flight.
+ *
+ * A transcript opens on its newest page of messages. Earlier pages are
+ * added above on request.
  */
 export class Chat {
 	messages = $state<ChatMessage[]>([]);
@@ -33,6 +37,10 @@ export class Chat {
 	error = $state<string | null>(null);
 	/** True while a selected conversation's messages are loading. */
 	messagesLoading = $state(false);
+	/** True while an earlier page of the open chat's messages is loading. */
+	messagesLoadingEarlier = $state(false);
+	/** Whether the open chat has earlier messages that are not loaded yet. */
+	hasEarlierMessages = $state(false);
 	/** True while the first history page is loading. */
 	historyLoading = $state(false);
 	/** True while an older history page is loading. */
@@ -46,6 +54,9 @@ export class Chat {
 
 	/** Last server row already loaded. The next page starts after this. */
 	#historyCursor: ConversationCursor | null = null;
+
+	/** Oldest server message loaded for the open chat. The earlier page ends before this. */
+	#messagesCursor: MessageCursor | null = null;
 
 	/** Conversations created locally that no fetch has returned yet. */
 	#pendingHistoryIds = new Set<string>();
@@ -84,8 +95,16 @@ export class Chat {
 		this.conversationId === null && this.messages.length === 0,
 	);
 
+	/**
+	 * Loads the first history page once. Later calls keep the list already
+	 * in memory and only clear an error left over from an earlier action.
+	 */
 	refreshHistory = async (): Promise<void> => {
-		if (this.historyLoaded || this.historyLoading) return;
+		if (this.historyLoading) return;
+		if (this.historyLoaded) {
+			this.historyError = null;
+			return;
+		}
 
 		this.historyLoading = true;
 		this.historyError = null;
@@ -128,16 +147,58 @@ export class Chat {
 		this.error = null;
 		this.conversationId = id;
 		this.messages = [];
+		this.#resetEarlierMessages();
 		this.messagesLoading = true;
 		try {
-			const messages = await listMessages(id);
+			const page = await listMessages(id);
 			if (generation !== this.#viewGeneration || this.#isHidden(id)) return;
-			this.messages = this.#mergeUnseen(id, messages);
+			this.messages = this.#mergeUnseen(id, page.messages);
+			this.hasEarlierMessages = page.hasMore;
+			this.#messagesCursor = page.cursor;
 		} catch (error) {
 			if (generation !== this.#viewGeneration) return;
+			// Back to a blank draft: the chat can be picked again, and a send
+			// cannot land in a transcript that never loaded.
+			this.conversationId = null;
 			this.error = reportChatError(error, "Couldn't open that chat");
 		} finally {
 			if (generation === this.#viewGeneration) this.messagesLoading = false;
+		}
+	};
+
+	loadEarlierMessages = async (): Promise<void> => {
+		const id = this.conversationId;
+		const cursor = this.#messagesCursor;
+		if (
+			!id ||
+			!cursor ||
+			!this.hasEarlierMessages ||
+			this.messagesLoadingEarlier ||
+			this.messagesLoading
+		) {
+			return;
+		}
+
+		// `open` and `newChat` reset the flags below, so a page that lands
+		// after the view changed must leave them alone.
+		const generation = this.#viewGeneration;
+		this.messagesLoadingEarlier = true;
+		this.error = null;
+		try {
+			const page = await listMessages(id, cursor);
+			if (generation !== this.#viewGeneration) return;
+			const shown = new Set(this.messages.map((message) => message.id));
+			const earlier = page.messages.filter((message) => !shown.has(message.id));
+			this.messages = [...earlier, ...this.messages];
+			this.hasEarlierMessages = page.hasMore;
+			if (page.cursor) this.#messagesCursor = page.cursor;
+		} catch (error) {
+			if (generation !== this.#viewGeneration) return;
+			this.error = reportChatError(error, "Couldn't load earlier messages");
+		} finally {
+			if (generation === this.#viewGeneration) {
+				this.messagesLoadingEarlier = false;
+			}
 		}
 	};
 
@@ -176,6 +237,7 @@ export class Chat {
 		this.#viewGeneration += 1;
 		this.conversationId = null;
 		this.messages = [];
+		this.#resetEarlierMessages();
 		this.messagesLoading = false;
 		this.error = null;
 	};
@@ -426,16 +488,27 @@ export class Chat {
 		else this.#unseenMessages.set(conversationId, next);
 	}
 
-	/** Server rows plus local messages that fetch might have started too early to see. */
+	#resetEarlierMessages(): void {
+		this.hasEarlierMessages = false;
+		this.messagesLoadingEarlier = false;
+		this.#messagesCursor = null;
+	}
+
+	/**
+	 * The newest page of server rows plus local messages that fetch might
+	 * have started too early to see.
+	 *
+	 * A chat's messages are saved in the order they were sent, so everything
+	 * up to the newest one this page returned is already stored: either in
+	 * the page or earlier than it. Only what came after can be missing.
+	 */
 	#mergeUnseen(conversationId: string, saved: ChatMessage[]): ChatMessage[] {
 		const unseen = this.#unseenMessages.get(conversationId);
 		if (!unseen?.length) return saved;
 
 		const seen = new Set(saved.map((message) => message.id));
-		const stillUnseen: ChatMessage[] = [];
-		for (const message of unseen) {
-			if (!seen.has(message.id)) stillUnseen.push(message);
-		}
+		const newestSaved = unseen.findLastIndex((message) => seen.has(message.id));
+		const stillUnseen = unseen.slice(newestSaved + 1);
 		if (stillUnseen.length === 0) this.#unseenMessages.delete(conversationId);
 		else this.#unseenMessages.set(conversationId, stillUnseen);
 		return stillUnseen.length === 0 ? saved : [...saved, ...stillUnseen];

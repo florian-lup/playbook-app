@@ -3,6 +3,9 @@ import { supabase } from "$lib/supabase";
 /** How many conversations each history page loads. */
 const HISTORY_PAGE_SIZE = 5;
 
+/** How many messages each transcript page loads (about five exchanges). */
+const MESSAGES_PAGE_SIZE = 10;
+
 const TITLE_MAX_LENGTH = 80;
 
 export type ConversationSummary = {
@@ -29,6 +32,19 @@ export type StoredMessage = {
 	content: string;
 };
 
+export type MessageCursor = {
+	createdAt: string;
+	id: string;
+};
+
+export type MessagePage = {
+	/** Oldest first, ready to render. */
+	messages: StoredMessage[];
+	hasMore: boolean;
+	/** Oldest row of this page. The earlier page ends before this `(createdAt, id)`. */
+	cursor: MessageCursor | null;
+};
+
 type ConversationRow = {
 	id: string;
 	title: string | null;
@@ -39,6 +55,7 @@ type MessageRow = {
 	id: string;
 	role: string;
 	content: string;
+	created_at: string;
 };
 
 /** Single-line title taken from the first user message. */
@@ -63,7 +80,9 @@ export async function listConversations(
 		.order("id", { ascending: false })
 		.limit(HISTORY_PAGE_SIZE + 1);
 
-	if (before) query = query.or(olderThan(before));
+	if (before) {
+		query = query.or(olderThan("updated_at", before.updatedAt, before.id));
+	}
 
 	const { data, error } = await query;
 	if (error) throw error;
@@ -84,19 +103,37 @@ export async function listConversations(
 	};
 }
 
+/**
+ * One page of a conversation's messages, returned oldest first.
+ * Without `before` this is the newest page. `before` is the oldest row
+ * already shown, so the page holds the messages just before it.
+ */
 export async function listMessages(
 	conversationId: string,
-): Promise<StoredMessage[]> {
-	const { data, error } = await supabase
+	before?: MessageCursor,
+): Promise<MessagePage> {
+	let query = supabase
 		.from("messages")
-		.select("id, role, content")
+		.select("id, role, content, created_at")
 		.eq("conversation_id", conversationId)
-		.order("created_at", { ascending: true });
+		.order("created_at", { ascending: false })
+		.order("id", { ascending: false })
+		.limit(MESSAGES_PAGE_SIZE + 1);
 
+	if (before) {
+		query = query.or(olderThan("created_at", before.createdAt, before.id));
+	}
+
+	const { data, error } = await query;
 	if (error) throw error;
 
+	const rows = (data ?? []) as MessageRow[];
+	const hasMore = rows.length > MESSAGES_PAGE_SIZE;
+	const page = hasMore ? rows.slice(0, MESSAGES_PAGE_SIZE) : rows;
+	const oldest = page.at(-1);
+
 	const messages: StoredMessage[] = [];
-	for (const row of (data ?? []) as MessageRow[]) {
+	for (const row of page.toReversed()) {
 		if (row.role !== "user" && row.role !== "assistant") continue;
 		messages.push({
 			id: row.id,
@@ -104,7 +141,12 @@ export async function listMessages(
 			content: row.content,
 		});
 	}
-	return messages;
+
+	return {
+		messages,
+		hasMore,
+		cursor: oldest ? { createdAt: oldest.created_at, id: oldest.id } : null,
+	};
 }
 
 export async function createConversation(input: {
@@ -138,11 +180,18 @@ export async function deleteConversation(id: string): Promise<void> {
 	if (error) throw error;
 }
 
-/** PostgREST keyset filter: rows strictly after `(updatedAt, id)` in desc order. */
-function olderThan(cursor: ConversationCursor): string {
-	const updatedAt = quoteFilterValue(cursor.updatedAt);
-	const id = quoteFilterValue(cursor.id);
-	return `updated_at.lt.${updatedAt},and(updated_at.eq.${updatedAt},id.lt.${id})`;
+/**
+ * PostgREST keyset filter: rows strictly after `(time, id)` when sorted by
+ * `column` desc, then `id` desc.
+ */
+function olderThan(
+	column: "updated_at" | "created_at",
+	time: string,
+	id: string,
+): string {
+	const quotedTime = quoteFilterValue(time);
+	const quotedId = quoteFilterValue(id);
+	return `${column}.lt.${quotedTime},and(${column}.eq.${quotedTime},id.lt.${quotedId})`;
 }
 
 function quoteFilterValue(value: string): string {

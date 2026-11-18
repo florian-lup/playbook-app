@@ -186,7 +186,12 @@
 				{#if chat.messagesLoading}
 					<p class="text-muted-foreground">Loading chat…</p>
 				{/if}
-				<ChatMessages messages={chat.messages} />
+				<ChatMessages
+					messages={chat.messages}
+					hasEarlier={chat.hasEarlierMessages}
+					loadingEarlier={chat.messagesLoadingEarlier}
+					onloadearlier={chat.loadEarlierMessages}
+				/>
 			</section>
 
 			<div class="shrink-0 px-3 pt-1">
