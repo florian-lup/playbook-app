@@ -1,21 +1,47 @@
+import { SvelteSet } from "svelte/reactivity";
 import { getSoundEffects } from "$lib/settings/system";
 import {
 	type ConversationCursor,
 	type ConversationPage,
 	type ConversationSummary,
 	conversationTitle,
-	createConversation,
 	deleteConversation,
 	insertMessage,
+	isMissingConversationError,
 	listConversations,
 	listMessages,
+	MESSAGE_MAX_LENGTH,
 	type MessageCursor,
 	type StoredMessage,
+	startConversation,
+	toSafeText,
 } from "./persistence";
 
 export type ChatMessage = StoredMessage;
 
 export type { ConversationSummary };
+
+/** The stub coach answers this long after a message is sent. */
+const REPLY_DELAY_MS = 3000;
+
+/** How many recently left transcripts stay in memory. */
+const TRANSCRIPT_CACHE_SIZE = 5;
+
+/** How long quitting waits for queued saves before giving up. */
+const FLUSH_TIMEOUT_MS = 2000;
+
+/** A transcript kept in memory after the user left it, so reopening is instant. */
+type KeptTranscript = {
+	messages: ChatMessage[];
+	hasEarlier: boolean;
+	cursor: MessageCursor | null;
+};
+
+/** The stub reply owed to a user message once that message is saved. */
+type ReplyPlan = {
+	generation: number;
+	notBefore: number;
+};
 
 /**
  * Overlay chat conversation state.
@@ -23,18 +49,33 @@ export type { ConversationSummary };
  * Stub assistant replies live here until the real coach is wired up —
  * keep coach I/O in this class rather than growing `overlay/+page.svelte`.
  *
- * History is one keyset page at a time, then kept for the session.
- * Local creates stay in the list until a fetch actually returns them,
- * and deletes stay hidden if a fetch was already in flight.
+ * This app is the only writer of a user's chats, so what is in memory is
+ * never out of date and nothing is fetched twice.
+ *
+ * History is one keyset page at a time, and the first page is loaded once
+ * per app run. Local creates stay in the list until a fetch actually
+ * returns them, and deletes stay hidden if a fetch was already in flight.
  *
  * A transcript opens on its newest page of messages. Earlier pages are
- * added above on request.
+ * added above on request. The last few transcripts the user left are kept
+ * in memory, so going back to one needs no request.
+ *
+ * Every message is shown at once and saved in the background, one chat's
+ * messages strictly in order. A message that cannot be saved stays in the
+ * transcript, marked in `failedIds`, until the user retries or discards it.
  */
 export class Chat {
 	messages = $state<ChatMessage[]>([]);
 	conversations = $state<ConversationSummary[]>([]);
 	conversationId = $state<string | null>(null);
 	error = $state<string | null>(null);
+	/**
+	 * Text in the message input. Kept here so a message that can no longer
+	 * be sent anywhere can be handed back to the user.
+	 */
+	draft = $state("");
+	/** Messages whose save failed. They wait for Retry or Discard. */
+	readonly failedIds = new SvelteSet<string>();
 	/** True while a selected conversation's messages are loading. */
 	messagesLoading = $state(false);
 	/** True while an earlier page of the open chat's messages is loading. */
@@ -64,27 +105,41 @@ export class Chat {
 	/** Rows the server has accepted, or that a fetch has returned. */
 	#persistedIds = new Set<string>();
 
-	/** User deleted these. In-flight fetches must not put them back. */
+	/** Chats whose creation was sent at least once, whatever the outcome. */
+	#attemptedIds = new Set<string>();
+
+	/** Deleted, or found to be gone. In-flight fetches must not put them back. */
 	#removedIds = new Set<string>();
 
-	/** Create failed. Later saves and fetches must not revive the row. */
-	#discardedIds = new Set<string>();
-
 	/**
-	 * Messages accepted locally whose insert a later `listMessages`
-	 * might have missed. Dropped once a fetch returns them, or on failure.
+	 * Messages accepted locally that a `listMessages` might not return yet:
+	 * saved after that fetch started, still being saved, or failed.
+	 * Dropped once a fetch returns them, or when discarded.
 	 */
 	#unseenMessages = new Map<string, ChatMessage[]>();
 
-	/** Bumped on `open` and `newChat` so a stale transcript cannot land. */
+	/**
+	 * Per chat, the local messages the server has not accepted yet, oldest
+	 * first. Saving always takes the first one, so a chat's messages reach
+	 * the server in the order they were written, retries included.
+	 */
+	#outbox = new Map<string, ChatMessage[]>();
+
+	/** Stub replies owed to user messages that are not saved yet. */
+	#replyPlans = new Map<string, ReplyPlan>();
+
+	/** Transcripts the user left, most recently left last. */
+	#transcripts = new Map<string, KeptTranscript>();
+
+	/** Bumped whenever the shown transcript is swapped, so a stale load cannot land. */
 	#viewGeneration = 0;
 
-	/** Latest send per chat. An older stub for that same chat is not stored. */
+	/** Latest send per chat. An older stub for that same chat is not written. */
 	#replyEpoch = new Map<string, number>();
 
 	/**
 	 * Serializes writes so a conversation row exists before its messages,
-	 * and so a delete runs after an in-flight create for the same chat.
+	 * and so a delete runs after an in-flight save for the same chat.
 	 */
 	#saveChain: Promise<void> = Promise.resolve();
 
@@ -96,8 +151,8 @@ export class Chat {
 	);
 
 	/**
-	 * Loads the first history page once. Later calls keep the list already
-	 * in memory and only clear an error left over from an earlier action.
+	 * Loads the first history page once. After that it keeps the list as it
+	 * is and only clears an error left over from an earlier action.
 	 */
 	refreshHistory = async (): Promise<void> => {
 		if (this.historyLoading) return;
@@ -139,19 +194,33 @@ export class Chat {
 	};
 
 	open = async (id: string): Promise<void> => {
-		if (this.#isHidden(id)) return;
+		if (this.#removedIds.has(id)) return;
 		if (id === this.conversationId && !this.messagesLoading) return;
 
+		this.#leaveView();
 		this.#viewGeneration += 1;
 		const generation = this.#viewGeneration;
 		this.error = null;
 		this.conversationId = id;
-		this.messages = [];
 		this.#resetEarlierMessages();
+
+		const kept = this.#transcripts.get(id);
+		if (kept) {
+			this.#transcripts.delete(id);
+			this.messages = this.#withLocal(id, kept.messages);
+			this.hasEarlierMessages = kept.hasEarlier;
+			this.#messagesCursor = kept.cursor;
+			this.messagesLoading = false;
+			return;
+		}
+
+		this.messages = [];
 		this.messagesLoading = true;
 		try {
 			const page = await listMessages(id);
-			if (generation !== this.#viewGeneration || this.#isHidden(id)) return;
+			if (generation !== this.#viewGeneration || this.#removedIds.has(id)) {
+				return;
+			}
 			this.messages = this.#mergeUnseen(id, page.messages);
 			this.hasEarlierMessages = page.hasMore;
 			this.#messagesCursor = page.cursor;
@@ -179,7 +248,7 @@ export class Chat {
 			return;
 		}
 
-		// `open` and `newChat` reset the flags below, so a page that lands
+		// Swapping the transcript resets the flags below, so a page that lands
 		// after the view changed must leave them alone.
 		const generation = this.#viewGeneration;
 		this.messagesLoadingEarlier = true;
@@ -206,22 +275,33 @@ export class Chat {
 		if (this.#removedIds.has(id)) return;
 
 		this.#removedIds.add(id);
-		this.#pendingHistoryIds.delete(id);
-		this.#unseenMessages.delete(id);
 		const removed = this.conversations.find(
 			(conversation) => conversation.id === id,
 		);
 		const wasActive = this.conversationId === id;
 		this.historyError = null;
+		this.#forgetLocal(id);
 		this.#forgetConversation(id);
-		if (wasActive) this.newChat();
+		if (wasActive) {
+			this.#viewGeneration += 1;
+			this.#resetView();
+		}
 
 		try {
-			await this.#enqueue(() => deleteConversation(id));
+			await this.#enqueue(async () => {
+				// A chat that was never sent to the server has nothing to delete.
+				if (!this.#persistedIds.has(id) && !this.#attemptedIds.has(id)) return;
+				await deleteConversation(id);
+			});
 		} catch (error) {
+			if (!this.#persistedIds.has(id)) {
+				// Best effort only: as far as we know the chat never reached the
+				// server, so there is nothing to put back.
+				console.error("[chat]", error);
+				return;
+			}
 			this.#removedIds.delete(id);
 			if (
-				this.#persistedIds.has(id) &&
 				removed &&
 				!this.conversations.some((conversation) => conversation.id === id)
 			) {
@@ -234,12 +314,9 @@ export class Chat {
 	};
 
 	newChat = (): void => {
+		this.#leaveView();
 		this.#viewGeneration += 1;
-		this.conversationId = null;
-		this.messages = [];
-		this.#resetEarlierMessages();
-		this.messagesLoading = false;
-		this.error = null;
+		this.#resetView();
 	};
 
 	setError = (message: string): void => {
@@ -247,17 +324,29 @@ export class Chat {
 	};
 
 	/**
-	 * Returns false when a conversation switch is still loading, so the
-	 * input can keep the draft instead of dropping it.
+	 * Returns false when a conversation switch is still loading or the text
+	 * is over the length limit, so the input can keep the draft instead of
+	 * dropping it.
+	 *
+	 * Unsent messages already in this chat are retried first, so the new
+	 * one never reaches the server ahead of them.
 	 */
 	send = (content: string): boolean => {
 		if (this.messagesLoading) return false;
+
+		const text = toSafeText(content);
+		// The input box already stops typing at the limit. This catches text
+		// that got there another way, such as a message handed back to the
+		// input. See MESSAGE LENGTH LIMITS in `persistence.ts`.
+		if (text.length > MESSAGE_MAX_LENGTH) {
+			this.error = `That message is too long. The limit is ${MESSAGE_MAX_LENGTH.toLocaleString("en-US")} characters.`;
+			return false;
+		}
 
 		const creating = this.conversationId === null;
 		const conversationId = this.conversationId ?? crypto.randomUUID();
 		const generation = (this.#replyEpoch.get(conversationId) ?? 0) + 1;
 		this.#replyEpoch.set(conversationId, generation);
-		const title = conversationTitle(content);
 
 		if (creating) {
 			this.#pendingHistoryIds.add(conversationId);
@@ -265,7 +354,7 @@ export class Chat {
 			this.conversations = [
 				{
 					id: conversationId,
-					title,
+					title: conversationTitle(text),
 					updatedAt: new Date().toISOString(),
 				},
 				...this.conversations,
@@ -277,70 +366,66 @@ export class Chat {
 		const userMessage: ChatMessage = {
 			id: crypto.randomUUID(),
 			role: "user",
-			content,
+			content: text,
 		};
 		this.#remember(conversationId, userMessage);
 		this.messages.push(userMessage);
 		this.error = null;
-
-		const persisted = this.#enqueue(async () => {
-			if (this.#isHidden(conversationId)) {
-				this.#forgetUnseen(conversationId, userMessage.id);
-				return;
-			}
-			try {
-				if (creating) {
-					await createConversation({ id: conversationId, title });
-					this.#persistedIds.add(conversationId);
-				}
-				if (this.#isHidden(conversationId)) {
-					this.#forgetUnseen(conversationId, userMessage.id);
-					return;
-				}
-				await insertMessage(conversationId, {
-					id: userMessage.id,
-					role: userMessage.role,
-					content: userMessage.content,
-				});
-			} catch (error) {
-				if (creating) this.#discardedIds.add(conversationId);
-				this.#forgetUnseen(conversationId, userMessage.id);
-				throw error;
-			}
+		this.#replyPlans.set(userMessage.id, {
+			generation,
+			notBefore: Date.now() + REPLY_DELAY_MS,
 		});
-
-		void persisted.catch((error) => {
-			const deletedByUser = this.#removedIds.has(conversationId);
-			const stillHere = this.conversationId === conversationId;
-			if (creating) {
-				this.#forgetConversation(conversationId);
-				if (stillHere && !deletedByUser) {
-					this.conversationId = null;
-					this.messages = [];
-					this.error = reportChatError(error, "Couldn't save your message");
-				} else {
-					console.error("[chat]", error);
-				}
-				if (!deletedByUser) {
-					void deleteConversation(conversationId).catch((deleteError) => {
-						console.error("[chat]", deleteError);
-					});
-				}
-				return;
-			}
-			if (stillHere && !deletedByUser) {
-				this.#dropMessage(userMessage.id);
-				this.error = reportChatError(error, "Couldn't save your message");
-			} else {
-				console.error("[chat]", error);
-			}
-		});
-
-		setTimeout(() => {
-			void this.#reply(generation, conversationId, persisted);
-		}, 3000);
+		this.#queue(conversationId, userMessage);
 
 		return true;
+	};
+
+	/** Tries again to save every unsent message in the open chat, oldest first. */
+	retry = (): void => {
+		const id = this.conversationId;
+		if (!id) return;
+		this.error = null;
+		this.#flushSoon(id);
+	};
+
+	/** Throws away one unsent message of the open chat. */
+	discard = (messageId: string): void => {
+		const id = this.conversationId;
+		if (!id || !this.failedIds.has(messageId)) return;
+
+		this.failedIds.delete(messageId);
+		this.#replyPlans.delete(messageId);
+		this.#removeFromOutbox(id, messageId);
+		this.#forgetUnseen(id, messageId);
+		this.#dropMessage(messageId);
+
+		const unsent = this.#outbox.get(id) ?? [];
+		if (unsent.length === 0) this.error = null;
+		if (this.#persistedIds.has(id)) return;
+
+		if (unsent.length === 0) {
+			// The chat was never saved and has nothing left to send.
+			void this.remove(id);
+			return;
+		}
+		// The next unsent message is the one that will start the chat.
+		this.#retitle(id, conversationTitle(unsent[0].content));
+	};
+
+	/**
+	 * Resolves once every save and delete queued so far has finished, or
+	 * after `timeoutMs`. Call before the app quits or the user signs out.
+	 */
+	flush = async (timeoutMs = FLUSH_TIMEOUT_MS): Promise<void> => {
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const timeout = new Promise<void>((resolve) => {
+			timer = setTimeout(resolve, timeoutMs);
+		});
+		try {
+			await Promise.race([this.#saveChain, timeout]);
+		} finally {
+			clearTimeout(timer);
+		}
 	};
 
 	#setHistory(page: ConversationPage, mode: "replace" | "append"): void {
@@ -349,7 +434,7 @@ export class Chat {
 			this.#persistedIds.add(conversation.id);
 		}
 		const incoming = page.conversations.filter(
-			(conversation) => !this.#isHidden(conversation.id),
+			(conversation) => !this.#removedIds.has(conversation.id),
 		);
 
 		if (mode === "replace") {
@@ -360,7 +445,7 @@ export class Chat {
 				(conversation) =>
 					this.#pendingHistoryIds.has(conversation.id) &&
 					!remoteIds.has(conversation.id) &&
-					!this.#isHidden(conversation.id),
+					!this.#removedIds.has(conversation.id),
 			);
 			this.conversations = [...pending, ...incoming].sort(
 				compareConversationsNewestFirst,
@@ -388,19 +473,125 @@ export class Chat {
 		return run;
 	}
 
-	async #reply(
-		generation: number,
-		conversationId: string,
-		persisted: Promise<void>,
-	): Promise<void> {
-		try {
-			await persisted;
-		} catch {
+	/** Adds a message to its chat's outbox and starts saving. */
+	#queue(conversationId: string, message: ChatMessage): void {
+		const outbox = this.#outbox.get(conversationId);
+		if (outbox) outbox.push(message);
+		else this.#outbox.set(conversationId, [message]);
+		this.#flushSoon(conversationId);
+	}
+
+	/** Gives every unsent message of a chat a fresh attempt. */
+	#flushSoon(conversationId: string): void {
+		for (const message of this.#outbox.get(conversationId) ?? []) {
+			this.failedIds.delete(message.id);
+		}
+		void this.#enqueue(() => this.#flush(conversationId)).catch((error) => {
+			console.error("[chat]", error);
+		});
+	}
+
+	/**
+	 * Saves a chat's outbox from the front until it is empty or a save
+	 * fails. Runs on the save chain, so only one flush is active at a time.
+	 */
+	async #flush(conversationId: string): Promise<void> {
+		while (true) {
+			if (this.#removedIds.has(conversationId)) return;
+			const message = this.#outbox.get(conversationId)?.[0];
+			// Nothing left, or the front one is waiting for Retry or Discard.
+			if (!message || this.failedIds.has(message.id)) return;
+
+			try {
+				if (this.#persistedIds.has(conversationId)) {
+					await insertMessage(conversationId, message);
+				} else {
+					// Only a user message can be first: replies follow a saved one.
+					const title = conversationTitle(message.content);
+					this.#attemptedIds.add(conversationId);
+					await startConversation({ id: conversationId, title, message });
+					this.#persistedIds.add(conversationId);
+					this.#retitle(conversationId, title);
+				}
+			} catch (error) {
+				this.#saveFailed(conversationId, error);
+				return;
+			}
+
+			this.#removeFromOutbox(conversationId, message.id);
+			this.#afterSaved(conversationId, message);
+		}
+	}
+
+	/**
+	 * Marks everything still unsent in the chat as failed: the message that
+	 * was refused, and the ones queued behind it that must not overtake it.
+	 */
+	#saveFailed(conversationId: string, error: unknown): void {
+		const unsent = this.#outbox.get(conversationId) ?? [];
+		if (
+			this.#persistedIds.has(conversationId) &&
+			isMissingConversationError(error)
+		) {
+			console.error("[chat]", error);
+			this.#conversationGone(conversationId, unsent);
 			return;
 		}
+
+		for (const message of unsent) this.failedIds.add(message.id);
+		if (this.conversationId !== conversationId) {
+			console.error("[chat]", error);
+			return;
+		}
+		this.error = reportChatError(
+			error,
+			unsent[0]?.role === "assistant"
+				? "Couldn't save the reply"
+				: "Couldn't save your message",
+		);
+	}
+
+	/**
+	 * The server no longer has this chat (deleted elsewhere). Drops it
+	 * locally and hands the unsent text back to the input.
+	 */
+	#conversationGone(conversationId: string, unsent: ChatMessage[]): void {
+		const text = unsent
+			.filter((message) => message.role === "user")
+			.map((message) => message.content)
+			.join("\n");
+		const wasActive = this.conversationId === conversationId;
+
+		this.#removedIds.add(conversationId);
+		this.#forgetLocal(conversationId);
+		this.#forgetConversation(conversationId);
+		if (wasActive) {
+			this.#viewGeneration += 1;
+			this.#resetView();
+		}
+		if (text) this.draft = this.draft ? `${text}\n${this.draft}` : text;
+		if (wasActive || text) {
+			this.error = text
+				? "That chat no longer exists. Your message is back in the input."
+				: "That chat no longer exists.";
+		}
+	}
+
+	/** Schedules the stub reply owed to a user message that was just saved. */
+	#afterSaved(conversationId: string, message: ChatMessage): void {
+		const plan = this.#replyPlans.get(message.id);
+		if (!plan) return;
+		this.#replyPlans.delete(message.id);
+		if (this.#removedIds.has(conversationId)) return;
+
+		const wait = Math.max(0, plan.notBefore - Date.now());
+		setTimeout(() => this.#reply(plan.generation, conversationId), wait);
+	}
+
+	#reply(generation: number, conversationId: string): void {
 		// A newer send in this chat supersedes this stub. Leaving does not.
 		if (this.#replyEpoch.get(conversationId) !== generation) return;
-		if (this.#isHidden(conversationId)) return;
+		if (this.#removedIds.has(conversationId)) return;
 
 		const assistant: ChatMessage = {
 			id: crypto.randomUUID(),
@@ -414,28 +605,45 @@ export class Chat {
 			const audio = new Audio("/success-chime.mp3");
 			void audio.play().catch(() => {});
 		}
+		this.#queue(conversationId, assistant);
+	}
 
-		try {
-			await this.#enqueue(async () => {
-				if (this.#isHidden(conversationId)) {
-					this.#forgetUnseen(conversationId, assistant.id);
-					return;
-				}
-				await insertMessage(conversationId, {
-					id: assistant.id,
-					role: assistant.role,
-					content: assistant.content,
-				});
-			});
-		} catch (error) {
-			this.#forgetUnseen(conversationId, assistant.id);
-			if (this.conversationId === conversationId && !this.messagesLoading) {
-				this.#dropMessage(assistant.id);
-				this.error = reportChatError(error, "Couldn't save the reply");
-			} else {
-				console.error("[chat]", error);
-			}
+	/** Keeps the open transcript in memory before the view moves on. */
+	#leaveView(): void {
+		const id = this.conversationId;
+		if (!id || this.messagesLoading || this.#removedIds.has(id)) return;
+
+		this.#transcripts.delete(id);
+		this.#transcripts.set(id, {
+			messages: $state.snapshot(this.messages),
+			hasEarlier: this.hasEarlierMessages,
+			cursor: this.#messagesCursor,
+		});
+		if (this.#transcripts.size > TRANSCRIPT_CACHE_SIZE) {
+			const oldest = this.#transcripts.keys().next().value;
+			if (oldest !== undefined) this.#transcripts.delete(oldest);
 		}
+	}
+
+	/** Back to a blank draft. */
+	#resetView(): void {
+		this.conversationId = null;
+		this.messages = [];
+		this.#resetEarlierMessages();
+		this.messagesLoading = false;
+		this.error = null;
+	}
+
+	/** Drops everything kept in memory for a chat that is going away. */
+	#forgetLocal(id: string): void {
+		for (const message of this.#outbox.get(id) ?? []) {
+			this.failedIds.delete(message.id);
+			this.#replyPlans.delete(message.id);
+		}
+		this.#outbox.delete(id);
+		this.#unseenMessages.delete(id);
+		this.#pendingHistoryIds.delete(id);
+		this.#transcripts.delete(id);
 	}
 
 	/**
@@ -451,7 +659,7 @@ export class Chat {
 	}
 
 	#touchConversation(id: string): void {
-		if (this.#isHidden(id)) return;
+		if (this.#removedIds.has(id)) return;
 		const current = this.conversations.find(
 			(conversation) => conversation.id === id,
 		);
@@ -460,6 +668,13 @@ export class Chat {
 			{ ...current, updatedAt: new Date().toISOString() },
 			...this.conversations.filter((conversation) => conversation.id !== id),
 		];
+	}
+
+	#retitle(id: string, title: string): void {
+		const conversation = this.conversations.find((item) => item.id === id);
+		if (conversation && conversation.title !== title) {
+			conversation.title = title;
+		}
 	}
 
 	#showMessage(conversationId: string, message: ChatMessage): boolean {
@@ -488,6 +703,14 @@ export class Chat {
 		else this.#unseenMessages.set(conversationId, next);
 	}
 
+	#removeFromOutbox(conversationId: string, messageId: string): void {
+		const outbox = this.#outbox.get(conversationId);
+		if (!outbox) return;
+		const next = outbox.filter((message) => message.id !== messageId);
+		if (next.length === 0) this.#outbox.delete(conversationId);
+		else this.#outbox.set(conversationId, next);
+	}
+
 	#resetEarlierMessages(): void {
 		this.hasEarlierMessages = false;
 		this.messagesLoadingEarlier = false;
@@ -495,12 +718,27 @@ export class Chat {
 	}
 
 	/**
-	 * The newest page of server rows plus local messages that fetch might
-	 * have started too early to see.
+	 * A transcript from memory plus the local messages that arrived for it
+	 * while it was not on screen, such as a reply that landed after the
+	 * user left. Those are always newer than everything kept.
+	 */
+	#withLocal(conversationId: string, kept: ChatMessage[]): ChatMessage[] {
+		const unseen = this.#unseenMessages.get(conversationId);
+		if (!unseen?.length) return kept;
+
+		const shown = new Set(kept.map((message) => message.id));
+		const missing = unseen.filter((message) => !shown.has(message.id));
+		return missing.length === 0 ? kept : [...kept, ...missing];
+	}
+
+	/**
+	 * Server rows plus the local messages that fetch could not include:
+	 * saved after it started, still being saved, or failed.
 	 *
-	 * A chat's messages are saved in the order they were sent, so everything
-	 * up to the newest one this page returned is already stored: either in
-	 * the page or earlier than it. Only what came after can be missing.
+	 * A chat's messages are saved in the order they were written, and unsent
+	 * ones are always the newest. So everything up to the newest local
+	 * message this fetch returned is already stored: either in the rows or
+	 * earlier than them. Only what came after can be missing.
 	 */
 	#mergeUnseen(conversationId: string, saved: ChatMessage[]): ChatMessage[] {
 		const unseen = this.#unseenMessages.get(conversationId);
@@ -517,10 +755,6 @@ export class Chat {
 	#dropMessage(id: string): void {
 		const index = this.messages.findIndex((message) => message.id === id);
 		if (index !== -1) this.messages.splice(index, 1);
-	}
-
-	#isHidden(id: string): boolean {
-		return this.#removedIds.has(id) || this.#discardedIds.has(id);
 	}
 }
 

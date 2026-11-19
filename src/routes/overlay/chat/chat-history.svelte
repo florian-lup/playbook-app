@@ -102,7 +102,38 @@
 		return [...grouped.entries()];
 	});
 
+	/** How long a delete button stays armed before it goes back to normal. */
+	const DELETE_CONFIRM_MS = 3000;
+
+	/** A confirming click sooner than this is treated as an accidental double-click. */
+	const DELETE_DOUBLE_CLICK_MS = 400;
+
+	/** The chat whose delete button was clicked once and now asks to confirm. */
+	let confirmingId = $state<string | null>(null);
+	let confirmTimer: ReturnType<typeof setTimeout> | undefined;
+	let armedAt = 0;
+
+	function cancelDeleteConfirm() {
+		clearTimeout(confirmTimer);
+		confirmingId = null;
+	}
+
+	/** First click arms the button, a second click on the same chat deletes it. */
+	function requestDelete(id: string) {
+		if (confirmingId === id) {
+			if (Date.now() - armedAt < DELETE_DOUBLE_CLICK_MS) return;
+			cancelDeleteConfirm();
+			ondelete?.(id);
+			return;
+		}
+		clearTimeout(confirmTimer);
+		confirmingId = id;
+		armedAt = Date.now();
+		confirmTimer = setTimeout(cancelDeleteConfirm, DELETE_CONFIRM_MS);
+	}
+
 	function select(id: string) {
+		cancelDeleteConfirm();
 		open = false;
 		if (id === activeId) return;
 		onselect?.(id);
@@ -124,7 +155,12 @@
 	{/if}
 {/snippet}
 
-<Dialog.Root bind:open>
+<Dialog.Root
+	bind:open
+	onOpenChange={(isOpen) => {
+		if (!isOpen) cancelDeleteConfirm();
+	}}
+>
 	{#if loading}
 		<span
 			class="inline-flex size-7 items-center justify-center"
@@ -209,15 +245,28 @@
 										{formatTime(conversation.updatedAt)}
 									</span>
 								</button>
+								<!-- One button for both states, so keyboard focus survives arming it. -->
 								<Button
 									type="button"
-									variant="ghost"
-									size="icon-sm"
-									class="text-muted-foreground -mr-1 shrink-0 rounded-md hover:bg-transparent dark:hover:bg-transparent"
-									aria-label="Delete {conversation.title}"
-									onclick={() => ondelete?.(conversation.id)}
+									variant={confirmingId === conversation.id
+										? "destructive"
+										: "ghost"}
+									size={confirmingId === conversation.id ? "sm" : "icon-sm"}
+									class={cn(
+										"-mr-1 shrink-0 rounded-md",
+										confirmingId !== conversation.id &&
+											"text-muted-foreground hover:bg-transparent dark:hover:bg-transparent",
+									)}
+									aria-label={confirmingId === conversation.id
+										? `Confirm deleting ${conversation.title}`
+										: `Delete ${conversation.title}`}
+									onclick={() => requestDelete(conversation.id)}
 								>
-									<Trash2Icon />
+									{#if confirmingId === conversation.id}
+										Delete?
+									{:else}
+										<Trash2Icon />
+									{/if}
 								</Button>
 							</div>
 						{/each}

@@ -4,6 +4,7 @@
 	import Move3dIcon from "@lucide/svelte/icons/move-3d";
 	import SquarePenIcon from "@lucide/svelte/icons/square-pen";
 	import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
+	import { exit } from "@tauri-apps/plugin-process";
 	import { Button } from "$lib/components/ui/button/index.js";
 	import * as Tooltip from "$lib/components/ui/tooltip/index.js";
 	import { ensureValidSession } from "$lib/auth/session";
@@ -56,14 +57,21 @@
 
 		void (async () => {
 			const webview = getCurrentWebviewWindow();
-			const newChatUnlisten = await webview.listen("shortcut-new-chat", () => {
-				chat.newChat();
-			});
+			const listeners = await Promise.all([
+				webview.listen("shortcut-new-chat", () => {
+					chat.newChat();
+				}),
+				// Tray "Quit": finish saving chat, then exit. Rust exits on its
+				// own after a short grace period if this never answers.
+				webview.listen("quit-requested", () => {
+					void chat.flush().finally(() => exit(0));
+				}),
+			]);
 			if (cancelled) {
-				newChatUnlisten();
+				for (const unlisten of listeners) unlisten();
 				return;
 			}
-			unlisteners.push(newChatUnlisten);
+			unlisteners.push(...listeners);
 		})();
 
 		// Listen on the document root so portaled UI (settings dialog, menus)
@@ -152,7 +160,10 @@
 					/>
 					<SettingsDialog />
 					<HelpDialog />
-					<SessionMenu onerror={chat.setError} />
+					<SessionMenu
+						onerror={chat.setError}
+						onbeforeexit={() => chat.flush()}
+					/>
 					<Tooltip.Root>
 						<Tooltip.Trigger>
 							{#snippet child({ props })}
@@ -180,22 +191,32 @@
 				class="flex min-h-0 flex-1 flex-col overflow-y-auto chat-scrollbar px-3 pb-2"
 				aria-label="Chat messages"
 			>
-				{#if chat.error}
-					<p class="text-destructive">{chat.error}</p>
-				{/if}
 				{#if chat.messagesLoading}
 					<p class="text-muted-foreground">Loading chat…</p>
 				{/if}
 				<ChatMessages
 					messages={chat.messages}
+					failedIds={chat.failedIds}
 					hasEarlier={chat.hasEarlierMessages}
 					loadingEarlier={chat.messagesLoadingEarlier}
 					onloadearlier={chat.loadEarlierMessages}
+					onretry={chat.retry}
+					ondiscard={chat.discard}
 				/>
 			</section>
 
+			<!-- Outside the scrolling transcript, so it is always in view. -->
+			{#if chat.error}
+				<p class="shrink-0 px-3 pt-1 text-destructive" role="alert">
+					{chat.error}
+				</p>
+			{/if}
 			<div class="shrink-0 px-3 pt-1">
-				<ChatInput hasMessages={chat.hasMessages} onsend={chat.send} />
+				<ChatInput
+					bind:value={chat.draft}
+					hasMessages={chat.hasMessages}
+					onsend={chat.send}
+				/>
 			</div>
 			<footer class="flex items-center justify-end">
 				<Tooltip.Root>

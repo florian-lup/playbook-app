@@ -1,12 +1,45 @@
 import { supabase } from "$lib/supabase";
 
 /** How many conversations each history page loads. */
-const HISTORY_PAGE_SIZE = 5;
+const HISTORY_PAGE_SIZE = 20;
 
-/** How many messages each transcript page loads (about five exchanges). */
-const MESSAGES_PAGE_SIZE = 10;
+/** How many messages each transcript page loads. */
+const MESSAGES_PAGE_SIZE = 30;
 
+/** Title length in characters. The database allows up to 120. */
 const TITLE_MAX_LENGTH = 80;
+
+/**
+ * MESSAGE LENGTH LIMITS (per single message, not per conversation)
+ *
+ *   user messages:  4,000 characters  <- `MESSAGE_MAX_LENGTH` below
+ *   AI replies:    32,000 characters  <- database only, nothing in the app
+ *
+ * The user limit is kept low on purpose: every user message is sent to the
+ * model, and again as context on each later turn, so its length is what a
+ * single message can cost. A conversation as a whole has no size limit.
+ *
+ * The limit is enforced in two places that must agree:
+ *   1. Here. Used by the input box (`chat-input.svelte`, `maxlength`) and
+ *      by `Chat.send` (`chat.svelte.ts`), which refuses longer text.
+ *   2. The database: check constraint `messages_content_length` on
+ *      `public.messages` (migration `message_length_limit_per_role`).
+ *      It rejects anything longer, whatever client sent it.
+ *
+ * To change a limit, change the number here and run a migration like:
+ *
+ *   alter table public.messages drop constraint messages_content_length;
+ *   alter table public.messages add constraint messages_content_length check (
+ *     char_length(content) >= 1
+ *     and char_length(content) <= case role when 'user' then 4000 else 32000 end
+ *   );
+ *
+ * Raise the database first, then the app. If the app allows more than the
+ * database, longer messages stay "Not sent" and Retry never succeeds.
+ * When the real coach is connected, also cap the model's output so a reply
+ * cannot exceed the AI limit.
+ */
+export const MESSAGE_MAX_LENGTH = 4_000;
 
 export type ConversationSummary = {
 	id: string;
@@ -58,11 +91,39 @@ type MessageRow = {
 	created_at: string;
 };
 
-/** Single-line title taken from the first user message. */
+/**
+ * Single-line title taken from the first user message.
+ * Cut by whole characters, never through the middle of an emoji: half an
+ * emoji is not valid text and the database rejects it.
+ */
 export function conversationTitle(content: string): string {
 	const singleLine = content.replace(/\s+/g, " ").trim();
-	if (singleLine.length <= TITLE_MAX_LENGTH) return singleLine;
-	return `${singleLine.slice(0, TITLE_MAX_LENGTH - 1)}…`;
+	const characters = Array.from(singleLine);
+	if (characters.length <= TITLE_MAX_LENGTH) return singleLine;
+	return `${characters.slice(0, TITLE_MAX_LENGTH - 1).join("")}…`;
+}
+
+/**
+ * Replaces stray halves of emoji (lone surrogates) that the database
+ * would reject. Ordinary text comes back unchanged.
+ */
+export function toSafeText(content: string): string {
+	return content.replace(/\p{Surrogate}/gu, "\uFFFD");
+}
+
+/**
+ * True when a message was refused because its conversation is gone, for
+ * example deleted from another device.
+ */
+export function isMissingConversationError(error: unknown): boolean {
+	if (typeof error !== "object" || error === null) return false;
+	const { code, message } = error as { code?: unknown; message?: unknown };
+	if (code === "23503") return true;
+	return (
+		code === "42501" &&
+		typeof message === "string" &&
+		message.includes("row-level security")
+	);
 }
 
 /**
@@ -149,29 +210,43 @@ export async function listMessages(
 	};
 }
 
-export async function createConversation(input: {
+/**
+ * Creates a conversation together with its first user message, in one
+ * request and one transaction, so a chat is never stored without a message.
+ * Safe to repeat with the same ids: a second call changes nothing.
+ */
+export async function startConversation(input: {
 	id: string;
 	title: string;
+	message: StoredMessage;
 }): Promise<void> {
-	const userId = await requireUserId();
-	const { error } = await supabase.from("conversations").insert({
-		id: input.id,
-		user_id: userId,
-		title: input.title,
+	const { error } = await supabase.rpc("start_conversation", {
+		p_id: input.id,
+		p_title: input.title,
+		p_message_id: input.message.id,
+		p_content: input.message.content,
 	});
 	if (error) throw error;
 }
 
+/**
+ * Adds a message to an existing conversation.
+ * Safe to repeat with the same id: a message that already landed is left
+ * alone, so a retry after a timeout cannot store it twice.
+ */
 export async function insertMessage(
 	conversationId: string,
 	message: StoredMessage,
 ): Promise<void> {
-	const { error } = await supabase.from("messages").insert({
-		id: message.id,
-		conversation_id: conversationId,
-		role: message.role,
-		content: message.content,
-	});
+	const { error } = await supabase.from("messages").upsert(
+		{
+			id: message.id,
+			conversation_id: conversationId,
+			role: message.role,
+			content: message.content,
+		},
+		{ onConflict: "id", ignoreDuplicates: true },
+	);
 	if (error) throw error;
 }
 
@@ -199,13 +274,4 @@ function quoteFilterValue(value: string): string {
 		throw new Error("Invalid history cursor");
 	}
 	return `"${value}"`;
-}
-
-async function requireUserId(): Promise<string> {
-	const {
-		data: { session },
-	} = await supabase.auth.getSession();
-	const userId = session?.user.id;
-	if (!userId) throw new Error("Not signed in");
-	return userId;
 }

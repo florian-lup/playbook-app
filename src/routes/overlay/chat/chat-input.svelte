@@ -1,21 +1,26 @@
 <script lang="ts">
 	import ArrowUpIcon from "@lucide/svelte/icons/arrow-up";
 	import * as InputGroup from "$lib/components/ui/input-group/index.js";
+	// Longest message the input accepts. To change it, see
+	// MESSAGE LENGTH LIMITS in `persistence.ts`.
+	import { MESSAGE_MAX_LENGTH } from "./persistence";
 
 	let {
+		value = $bindable(""),
 		hasMessages = false,
 		onsend,
 	}: {
+		/** The text being typed. Bindable so the owner can hand text back. */
+		value?: string;
 		hasMessages?: boolean;
 		onsend?: (message: string) => boolean | void;
 	} = $props();
 
-	let message = $state("");
-	const canSend = $derived(message.trim().length > 0);
+	const canSend = $derived(value.trim().length > 0);
 	const placeholder = $derived(hasMessages ? "Follow up…" : "Ask anything…");
 
 	function send() {
-		const trimmed = message.trim();
+		const trimmed = value.trim();
 		if (!trimmed) return;
 		if (onsend?.(trimmed) === false) return;
 		// Blur before clearing so disabling the submit button does not
@@ -23,7 +28,7 @@
 		if (document.activeElement instanceof HTMLElement) {
 			document.activeElement.blur();
 		}
-		message = "";
+		value = "";
 	}
 
 	function handleKeydown(event: KeyboardEvent) {
@@ -47,8 +52,9 @@
 			aria-label="Message"
 			autocomplete="off"
 			rows={1}
+			maxlength={MESSAGE_MAX_LENGTH}
 			class="min-h-8 max-h-[4.75rem] overflow-y-auto text-sm [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
-			bind:value={message}
+			bind:value
 			onkeydown={handleKeydown}
 		/>
 		<InputGroup.Addon align="block-end" class="cursor-default justify-end">

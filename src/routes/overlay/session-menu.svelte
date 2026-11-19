@@ -13,17 +13,29 @@
 
 	let {
 		onerror,
+		onbeforeexit,
 	}: {
 		onerror?: (message: string) => void;
+		/** Lets the page finish pending work, such as chat saves, before the app goes away. */
+		onbeforeexit?: () => Promise<void>;
 	} = $props();
 
 	let open = $state(false);
 	let loading = $state(false);
 
+	async function finishPendingWork() {
+		try {
+			await onbeforeexit?.();
+		} catch {
+			// Leaving matters more than whatever was still pending.
+		}
+	}
+
 	async function handleSignOut() {
 		open = false;
 		loading = true;
 		try {
+			await finishPendingWork();
 			await signOut();
 		} catch (e) {
 			onerror?.(errorMessage(e, "Failed to sign out"));
@@ -35,6 +47,7 @@
 	async function handleRestart() {
 		open = false;
 		try {
+			await finishPendingWork();
 			await relaunch();
 		} catch (e) {
 			onerror?.(errorMessage(e, "Failed to restart"));
@@ -44,6 +57,7 @@
 	async function handleQuit() {
 		open = false;
 		try {
+			await finishPendingWork();
 			await exit(0);
 		} catch (e) {
 			onerror?.(errorMessage(e, "Failed to quit"));

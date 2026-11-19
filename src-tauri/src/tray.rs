@@ -1,13 +1,22 @@
+use std::time::Duration;
+
 use tauri::{
     menu::{MenuBuilder, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Manager,
+    AppHandle, Emitter, Manager,
 };
 
 use crate::window::try_reveal_window;
 use crate::window_label;
 
 const WINDOW_LABELS: [&str; 2] = [window_label::OVERLAY, window_label::AUTH];
+
+/// The overlay listens for this, finishes saving chat, then exits the app.
+const QUIT_REQUESTED_EVENT: &str = "quit-requested";
+
+/// How long the overlay gets to finish saving before the app exits anyway.
+/// Longer than the frontend's own flush timeout.
+const QUIT_GRACE: Duration = Duration::from_millis(2500);
 
 pub(crate) fn setup(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
@@ -25,7 +34,7 @@ pub(crate) fn setup(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> 
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| {
             if event.id().as_ref() == "quit" {
-                app.exit(0);
+                request_quit(app);
             }
         })
         .on_tray_icon_event(|tray, event| {
@@ -41,6 +50,25 @@ pub(crate) fn setup(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> 
         .build(app)?;
 
     Ok(())
+}
+
+/// Quit from the tray. With the overlay open, ask it to finish saving chat
+/// first; it exits the app itself when done. Exit regardless after
+/// `QUIT_GRACE`, so a busy or broken webview cannot keep the app alive.
+fn request_quit(app: &AppHandle) {
+    let asked = app
+        .get_webview_window(window_label::OVERLAY)
+        .is_some_and(|overlay| overlay.emit(QUIT_REQUESTED_EVENT, ()).is_ok());
+    if !asked {
+        app.exit(0);
+        return;
+    }
+
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(QUIT_GRACE).await;
+        app.exit(0);
+    });
 }
 
 pub(crate) fn show_window(app: &AppHandle) {
