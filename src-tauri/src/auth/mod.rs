@@ -22,8 +22,9 @@ pub struct StoredSession {
 
 /// User fields supabase-js needs to restore a session. Everything else —
 /// notably `identities`, which grows with linked providers — is dropped so
-/// the gzipped keychain blob stays under `MAX_CREDENTIAL_BYTES`. Refresh
-/// responses return the full user, so each save re-trims.
+/// the gzipped session stays small, normally within a single keychain
+/// credential (see `keychain.rs`). Refresh responses return the full user,
+/// so each save re-trims.
 const KEPT_USER_FIELDS: [&str; 14] = [
     "id",
     "aud",

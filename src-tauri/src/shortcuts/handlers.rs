@@ -1,9 +1,10 @@
 //! Press handlers: what each global shortcut does when triggered.
 
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter};
 use tauri_plugin_global_shortcut::{Shortcut, ShortcutEvent, ShortcutState};
 
 use crate::overlay;
+use crate::window;
 use crate::window_label;
 
 /// Frontend listens for this on the overlay webview.
@@ -37,12 +38,12 @@ pub(super) fn on_new_chat_shortcut(app: &AppHandle, _shortcut: &Shortcut, event:
     }
 }
 
-/// Show the overlay (if present) and notify the frontend to handle a chat action.
+/// Show the overlay and notify the frontend to handle a chat action.
+/// Does nothing unless the overlay is the window in use.
 fn emit_overlay_chat_shortcut(app: &AppHandle, event_name: &str) {
-    let Some(window) = app.get_webview_window(window_label::OVERLAY) else {
-        return;
-    };
-    let _ = window.show();
-    overlay::apply_click_through_state(app);
-    let _ = window.emit(event_name, ());
+    window::with_window_in_use(app, window_label::OVERLAY, |window| {
+        let _ = window.show();
+        overlay::apply_click_through_state(app);
+        let _ = window.emit(event_name, ());
+    });
 }

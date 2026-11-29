@@ -9,6 +9,7 @@
 		sendEmailOtp,
 		verifyEmailOtp,
 	} from "$lib/auth/session";
+	import { WindowSwitchError } from "$lib/auth/window";
 
 	let {
 		email,
@@ -22,6 +23,8 @@
 
 	const id = $props.id();
 
+	const OTP_LENGTH = 6;
+
 	let otp = $state("");
 	let loading = $state(false);
 	let resending = $state(false);
@@ -32,6 +35,17 @@
 		remainingSeconds > 0
 			? `Expires in ${Math.floor(remainingSeconds / 60)}:${String(remainingSeconds % 60).padStart(2, "0")}`
 			: "Expired",
+	);
+
+	/**
+	 * A complete code that has not run out, with no request in flight.
+	 * Verifying while a new code is being sent would test the old one.
+	 */
+	let canVerify = $derived(
+		otp.length === OTP_LENGTH &&
+			remainingSeconds > 0 &&
+			!loading &&
+			!resending,
 	);
 
 	$effect(() => {
@@ -49,12 +63,20 @@
 
 	async function handleVerify(event: Event) {
 		event.preventDefault();
+		// The button is disabled then, but Enter in the code field still submits.
+		if (!canVerify) return;
 		loading = true;
 		error = null;
 		try {
 			await verifyEmailOtp(email, otp);
 		} catch (e) {
-			error = errorMessage(e, "Failed to verify code");
+			error = errorMessage(
+				e,
+				// The code was accepted, so asking for it again would not help.
+				e instanceof WindowSwitchError
+					? "You're signed in, but Playbook couldn't open. Restart the app to continue."
+					: "Failed to verify code",
+			);
 		} finally {
 			loading = false;
 		}
@@ -62,7 +84,8 @@
 
 	async function handleResend(event: MouseEvent) {
 		event.preventDefault();
-		if (resending) return;
+		// A new code replaces the one a running verify is testing.
+		if (resending || loading) return;
 		resending = true;
 		error = null;
 		try {
@@ -93,7 +116,7 @@
 				<Field.Field>
 					<Field.Label for="otp-{id}">Verification code</Field.Label>
 					<InputOTP.Root
-						maxlength={6}
+						maxlength={OTP_LENGTH}
 						id="otp-{id}"
 						bind:value={otp}
 						disabled={loading}
@@ -110,12 +133,12 @@
 						{/snippet}
 					</InputOTP.Root>
 					<Field.Description>
-						Enter the 6-digit code sent to your email.
+						Enter the {OTP_LENGTH}-digit code sent to your email.
 					</Field.Description>
 					<Field.Error errors={error ? [{ message: error }] : []} />
 				</Field.Field>
 				<Field.Field>
-					<Button type="submit" class="w-full" disabled={loading}>
+					<Button type="submit" class="w-full" disabled={!canVerify}>
 						{loading ? "Verifying…" : "Verify"}
 					</Button>
 					<Button
@@ -133,7 +156,7 @@
 							type="button"
 							class="underline underline-offset-4 hover:text-primary"
 							onclick={handleResend}
-							disabled={resending}
+							disabled={resending || loading}
 						>
 							{resending ? "Resending…" : "Resend"}
 						</button>

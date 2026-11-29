@@ -1,16 +1,20 @@
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 
-use crate::auth::has_stored_session;
+use crate::window;
 use crate::window_label;
 
 use super::click_through::apply_click_through_state;
-use super::create::create_overlay_window;
 use super::focus::release_overlay_focus;
 
 /// Hide or show the overlay window without stealing game focus.
-/// Auth is never affected. Click the overlay to interact.
+/// Click the overlay to interact.
+///
+/// Does nothing unless the overlay is the window in use. While the auth
+/// window is up there is no overlay to toggle, and a shortcut never opens
+/// one beside it: the auth window switches to the overlay itself once a
+/// session is available.
 pub(crate) fn toggle_visibility(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window(window_label::OVERLAY) {
+    window::with_window_in_use(app, window_label::OVERLAY, |window| {
         match window.is_visible() {
             Ok(true) => {
                 // Hand focus back first: hiding a focused window lets Windows
@@ -24,17 +28,5 @@ pub(crate) fn toggle_visibility(app: &AppHandle) {
             }
             Err(_) => {}
         }
-        return;
-    }
-
-    if !has_stored_session() {
-        return;
-    }
-
-    if create_overlay_window(app, false).is_ok() {
-        if let Some(window) = app.get_webview_window(window_label::OVERLAY) {
-            let _ = window.show();
-            apply_click_through_state(app);
-        }
-    }
+    });
 }

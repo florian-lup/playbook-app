@@ -4,16 +4,44 @@
 //! This module knows nothing about the overlay beyond its label (used to
 //! decide focus-on-show). Overlay-specific creation lives in `overlay`.
 
-use std::time::Duration;
+use std::sync::PoisonError;
+use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Manager, WebviewWindow, WebviewWindowBuilder};
-use tokio::sync::Mutex;
 
 use crate::window_label;
 
-/// Serialize create/show/hide/close so concurrent `show_auth` / `show_overlay`
-/// invokes cannot race past the "window exists?" check and open duplicates.
-static WINDOW_SWITCH_LOCK: Mutex<()> = Mutex::const_new(());
+/// How long a replaced window stays alive, hidden, before it is closed. Its
+/// webview started the switch and still has to receive the command's reply.
+const RETIRE_DELAY: Duration = Duration::from_millis(50);
+
+/// How long to wait for a closed window to be gone before giving up.
+const CLOSE_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// How often to look whether a closed window is gone.
+const CLOSE_POLL: Duration = Duration::from_millis(10);
+
+/// Coordinates the two app windows. Managed state.
+#[derive(Default)]
+pub(crate) struct WindowSwitch {
+    /// Held for a whole switch, and afterwards until the window it replaced
+    /// is gone, so the create / show / hide / close steps of two switches
+    /// never interleave and cannot open duplicates.
+    lock: tokio::sync::Mutex<()>,
+    /// The window a switch has replaced: hidden now, closed shortly after.
+    /// `None` once it is gone, or once a switch back has put it in use again.
+    retiring: std::sync::Mutex<Option<&'static str>>,
+}
+
+impl WindowSwitch {
+    fn retiring(&self) -> Option<&'static str> {
+        *self.retiring.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn set_retiring(&self, label: Option<&'static str>) {
+        *self.retiring.lock().unwrap_or_else(PoisonError::into_inner) = label;
+    }
+}
 
 type WindowBuilder<'a> = WebviewWindowBuilder<'a, tauri::Wry, AppHandle>;
 
@@ -72,17 +100,39 @@ pub(crate) fn try_reveal_window(window: &WebviewWindow) {
     let _ = show_window(window, should_focus(window.label()));
 }
 
+/// Runs `action` on a window that is in use: it exists, no switch is
+/// underway, and no switch has replaced it. Otherwise returns `None` without
+/// running it. A switch that starts meanwhile waits until `action` returns.
+///
+/// For everything that touches a window from outside a switch (shortcuts,
+/// tray). It never waits for the lock, so it is safe on the main thread,
+/// which a switch itself needs in order to create its window.
+pub(crate) fn with_window_in_use<T>(
+    app: &AppHandle,
+    label: &str,
+    action: impl FnOnce(&WebviewWindow) -> T,
+) -> Option<T> {
+    let switch = app.state::<WindowSwitch>();
+    let _guard = switch.lock.try_lock().ok()?;
+    if switch.retiring() == Some(label) {
+        return None;
+    }
+    let window = app.get_webview_window(label)?;
+    Some(action(&window))
+}
+
 /// Close `close_label` and show `open_label`, creating the target first via
 /// `create_hidden` if needed. `create_hidden` must build the window invisible
 /// so a slow create (WebView2) does not flash beside the window we are about
 /// to close.
 pub(crate) async fn switch_to(
     app: AppHandle,
-    open_label: &str,
-    close_label: &str,
+    open_label: &'static str,
+    close_label: &'static str,
     create_hidden: impl FnOnce(&AppHandle) -> Result<(), String>,
 ) -> Result<(), String> {
-    let guard = WINDOW_SWITCH_LOCK.lock().await;
+    let switch = app.state::<WindowSwitch>();
+    let guard = switch.lock.lock().await;
 
     // Warm the target while still hidden so a cold WebView create cannot sit
     // on screen next to the outgoing window (sign-out recreate is the slow path).
@@ -101,25 +151,52 @@ pub(crate) async fn switch_to(
         show_window(&window, should_focus(open_label))?;
     }
 
+    // The target is in use from here, even if an earlier switch had replaced
+    // it and not closed it yet; the outgoing window is the one on its way out.
+    switch.set_retiring(to_close.as_ref().map(|_| close_label));
     drop(guard);
 
     if to_close.is_some() {
-        let app = app.clone();
-        let close_label = close_label.to_string();
-        tauri::async_runtime::spawn(async move {
-            // Let the command complete and deliver IPC while the caller is only hidden.
-            tokio::time::sleep(Duration::from_millis(50)).await;
-            let _guard = WINDOW_SWITCH_LOCK.lock().await;
-            if let Some(window) = app.get_webview_window(&close_label) {
-                // A later opposite switch may have re-shown this window — leave it alone.
-                if matches!(window.is_visible(), Ok(false)) {
-                    let _ = window.close();
-                }
-            }
-        });
+        tauri::async_runtime::spawn(close_retiring(app.clone(), close_label));
     }
 
     Ok(())
+}
+
+/// Closes the window a switch replaced, unless a later switch back has put
+/// it in use again.
+async fn close_retiring(app: AppHandle, label: &'static str) {
+    tokio::time::sleep(RETIRE_DELAY).await;
+
+    let switch = app.state::<WindowSwitch>();
+    let _guard = switch.lock.lock().await;
+    if switch.retiring() != Some(label) {
+        return;
+    }
+
+    if let Some(window) = app.get_webview_window(label) {
+        // `destroy` rather than `close`: nothing gets to veto it.
+        if let Err(err) = window.destroy() {
+            eprintln!("failed to close window '{label}': {err}");
+        }
+    }
+
+    // `destroy` only asks the event loop. The window is gone once Tauri no
+    // longer lists it, and the lock is kept until then: a switch that started
+    // sooner would find the dying window, show it instead of creating a new
+    // one, and be left with no window at all.
+    let deadline = Instant::now() + CLOSE_TIMEOUT;
+    while app.get_webview_window(label).is_some() && Instant::now() < deadline {
+        tokio::time::sleep(CLOSE_POLL).await;
+    }
+
+    if app.get_webview_window(label).is_some() {
+        // Still marked as retiring, so nothing shows it by accident. The
+        // next switch either reuses it or tries to close it again.
+        eprintln!("window '{label}' was not closed in time");
+        return;
+    }
+    switch.set_retiring(None);
 }
 
 #[tauri::command]

@@ -1,12 +1,21 @@
-import { isAuthError } from "@supabase/supabase-js";
+import {
+	isAuthApiError,
+	isAuthRetryableFetchError,
+} from "@supabase/supabase-js";
+
+/** Shown when a request got no usable answer: offline, timed out, gateway error. */
+const UNREACHABLE_MESSAGE =
+	"Can't reach the server. Check your connection and try again.";
 
 /**
  * User-facing auth error text.
- * Only Supabase Auth API messages are shown; Rust/keychain/internal
- * failures use `fallback` so consumers never see technical strings.
+ * Only messages written by the Supabase Auth API are shown as they are.
+ * A request that got no answer shows one fixed message. Everything else —
+ * Rust, keychain, unreadable replies, internal failures — uses `fallback`,
+ * so consumers never see technical strings.
  */
 export function errorMessage(error: unknown, fallback: string): string {
-	if (isAuthError(error) && error.message.length > 0) {
+	if (isAuthApiError(error) && error.message.length > 0) {
 		return error.message;
 	}
 
@@ -14,5 +23,5 @@ export function errorMessage(error: unknown, fallback: string): string {
 		console.error("[auth]", error);
 	}
 
-	return fallback;
+	return isAuthRetryableFetchError(error) ? UNREACHABLE_MESSAGE : fallback;
 }

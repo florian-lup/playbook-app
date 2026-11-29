@@ -7,7 +7,7 @@
 	import { exit } from "@tauri-apps/plugin-process";
 	import { Button } from "$lib/components/ui/button/index.js";
 	import * as Tooltip from "$lib/components/ui/tooltip/index.js";
-	import { ensureValidSession } from "$lib/auth/session";
+	import { ensureSignedIn } from "$lib/auth/session";
 	import {
 		applyAlwaysOnTop,
 		loadAlwaysOnTop,
@@ -36,8 +36,8 @@
 		const unlisteners: Array<() => void> = [];
 
 		void (async () => {
-			const [session, , alwaysOnTop] = await Promise.all([
-				ensureValidSession(),
+			const [signedIn, , alwaysOnTop] = await Promise.all([
+				ensureSignedIn(),
 				// Populate the sound-effects cache for chat cues.
 				loadSoundEffects(),
 				loadAlwaysOnTop(),
@@ -52,7 +52,7 @@
 				// Window API may be unavailable during teardown.
 			}
 			if (cancelled) return;
-			if (session) ready = true;
+			if (signedIn) ready = true;
 		})();
 
 		void (async () => {

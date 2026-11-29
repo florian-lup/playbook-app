@@ -6,7 +6,7 @@ use tauri::{
     AppHandle, Emitter, Manager,
 };
 
-use crate::window::try_reveal_window;
+use crate::window::{try_reveal_window, with_window_in_use};
 use crate::window_label;
 
 const WINDOW_LABELS: [&str; 2] = [window_label::OVERLAY, window_label::AUTH];
@@ -71,10 +71,11 @@ fn request_quit(app: &AppHandle) {
     });
 }
 
+/// Reveal the window in use. During a switch there is nothing to do: the
+/// switch shows its own target.
 pub(crate) fn show_window(app: &AppHandle) {
     for label in WINDOW_LABELS {
-        if let Some(window) = app.get_webview_window(label) {
-            try_reveal_window(&window);
+        if with_window_in_use(app, label, try_reveal_window).is_some() {
             return;
         }
     }

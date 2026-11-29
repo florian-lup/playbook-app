@@ -23,6 +23,7 @@ pub fn run() {
     let mut builder = tauri::Builder::default()
         .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        .manage(window::WindowSwitch::default())
         .manage(shortcuts::RegisteredShortcuts::default())
         .manage(overlay::ClickThrough::default())
         .manage(overlay::PrevForeground::default())

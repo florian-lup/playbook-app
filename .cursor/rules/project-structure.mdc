@@ -83,7 +83,7 @@ This is a Tauri 2 app: a SvelteKit frontend at the repo root and a Rust backend 
         ├── main.rs       # Desktop entry — calls playbook_app_lib::run()
         ├── lib.rs        # Builder, plugins, managed state, invoke handlers, setup
         ├── tray.rs       # System tray setup
-        ├── window.rs     # Generic window plumbing: build from config, show, switch (show_auth)
+        ├── window.rs     # Generic window plumbing: build from config, show, switch (show_auth), window-in-use gate
         ├── window_label.rs
         ├── settings_store.rs  # settings.json store access only (SETTINGS_FILE, read_bool/save_bool)
         ├── shortcuts/    # Global shortcuts feature
@@ -126,7 +126,8 @@ This is a Tauri 2 app: a SvelteKit frontend at the repo root and a Rust backend 
 - **Settings UI owns its state:** `settings-dialog.svelte` is category navigation only. Each pane (`appearance-settings`, `system-settings`, `shortcuts-settings`) loads and owns its own values; do not lift settings into `overlay/+page.svelte` or prop-drill through the dialog. `session.ts` prefetches snapshots when the dialog opens so panes can mount without painting defaults (anti-flicker); invalidate a section’s snapshot when its pane unmounts.
 - **Help dialog owns first-run state:** `help/help-dialog.svelte` is overlay-only (not auth). It owns open state, auto-opens when `onboardingCompleted` is missing/false, and marks completed on any close. Mount it from `overlay/+page.svelte` like Settings — do not grow the page with help content.
 - **Window dependencies flow one way:** `window.rs` is label-agnostic plumbing (build from config, show, switch). `overlay/create.rs` wraps it with overlay behavior (no focus steal, prefs, placement). `overlay` may depend on `window`, never the reverse.
-- **Mutable runtime state is Tauri managed state** (`.manage(...)` in `lib.rs`, `app.state::<T>()` at use sites): registered shortcuts, click-through flag, previous-foreground HWND, game catalogue. Do not add `static Mutex` globals.
+- **Window switches own the windows:** `window::switch_to` is the only code that creates, swaps, or closes the auth and overlay windows after startup. Anything else that shows, hides, or acts on a window (global shortcuts, tray, second launch) goes through `window::with_window_in_use`, which skips the action while a switch is underway or once a switch has replaced that window. Do not call `get_webview_window(...).show()` directly from those places, and do not create a window from a shortcut handler.
+- **Mutable runtime state is Tauri managed state** (`.manage(...)` in `lib.rs`, `app.state::<T>()` at use sites): window switch lock and retiring window, registered shortcuts, click-through flag, previous-foreground HWND, game catalogue. Do not add `static Mutex` globals.
 - **Game detection is catalogue-driven:** `game/catalogue.rs` maps a running exe path to a game using `catalogue.json` (Windows games with a known executable; longest path suffix wins, optional command-line arguments). `game/detect.rs` picks the active game (foreground first, then newest) and adds the version only for games flagged `versionFromExe`. There is no per-launcher code: to change what is detected, change the catalogue data (`scripts/update-game-catalogue.mjs`), not the matcher. The snapshot is bundled for now and is meant to be served by the backend later. The user can turn detection off (`game/prefs.rs`, on by default): `get_detected_game` checks the setting itself and scans nothing while it is off, so the UI only needs to render what the command returns.
 - Frontend aliases (from `components.json`): `$lib`, `$lib/components`, `$lib/components/ui`, `$lib/hooks`, `$lib/utils`.
 

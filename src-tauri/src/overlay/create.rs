@@ -10,6 +10,7 @@ use crate::auth;
 use crate::window;
 use crate::window_label;
 
+use super::click_through::reset_click_through;
 use super::placement;
 use super::prefs;
 
@@ -32,6 +33,10 @@ pub(crate) fn create_overlay_window(app: &AppHandle, start_hidden: bool) -> Resu
     let Some(window) = created else {
         return Ok(());
     };
+
+    // The click-through flag belongs to the window before this one. Left
+    // set, it would disagree with the new window, which takes clicks.
+    reset_click_through(app);
 
     // Start in the released state: the overlay only becomes focusable on
     // hover (enable_overlay_focus), so a click before the first mouseenter

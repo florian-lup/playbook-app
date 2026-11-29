@@ -1,9 +1,18 @@
-import { isAuthRetryableFetchError, type Session } from "@supabase/supabase-js";
+import {
+	type AuthError,
+	isAuthApiError,
+	isAuthSessionMissingError,
+} from "@supabase/supabase-js";
+import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
+import { readStoredSession } from "$lib/auth/storage";
 import { showAuthWindow, showOverlayWindow } from "$lib/auth/window";
 import { supabase } from "$lib/supabase";
 
 /** How long an email OTP code remains valid for after being sent. */
 export const OTP_EXPIRY_SECONDS = 5 * 60;
+
+/** Tauri window label of the auth window (`tauri.conf.json`). */
+const AUTH_WINDOW_LABEL = "auth";
 
 export async function sendEmailOtp(email: string) {
 	const { error } = await supabase.auth.signInWithOtp({
@@ -15,6 +24,10 @@ export async function sendEmailOtp(email: string) {
 	if (error) throw error;
 }
 
+/**
+ * Throws `WindowSwitchError` when the code was accepted (the user is signed
+ * in) but the overlay could not be opened.
+ */
 export async function verifyEmailOtp(email: string, token: string) {
 	const { data, error } = await supabase.auth.verifyOtp({
 		email,
@@ -35,82 +48,105 @@ export async function signOut() {
 }
 
 /**
- * Confirms the stored session with the Auth server via `getUser()`.
+ * Decides whether the overlay may show. Looks only at the keychain, so it
+ * answers at once: no request is made, even when the device is offline or
+ * the access token has expired. Without a stored session it opens the auth
+ * window and resolves to false. Never rejects.
  *
- * Only a definitive auth failure (revoked / invalid session) clears local
- * state. Network failures (offline, server unreachable) fall back to the
- * stored session so an offline launch never destroys the refresh token —
- * `autoRefreshToken` recovers once the network is back.
+ * The stored session is then confirmed with the Auth server in the
+ * background (`confirmSession`).
  */
-export async function ensureValidSession(): Promise<Session | null> {
-	const { data, error } = await supabase.auth.getUser();
-
-	if (error && isAuthRetryableFetchError(error)) {
-		const session = await getStoredSession();
-		if (session) return session;
-		// Nothing usable right now — show auth, but keep the keychain so the
-		// next online launch can still restore the session.
-		await showAuthWindow();
+export async function ensureSignedIn(): Promise<boolean> {
+	const stored = await readStoredSession().catch((error: unknown) => {
+		// An unreadable keychain entry counts as signed out. Signing in
+		// again writes a fresh one.
+		console.error("[auth]", error);
 		return null;
+	});
+	if (!stored) {
+		await showAuthWindow().catch(logSwitchFailure);
+		return false;
 	}
 
-	if (error || !data.user) {
-		await clearLocalSession();
-		await showAuthWindow();
-		return null;
-	}
-
-	const session = await getStoredSession();
-	if (!session) {
-		await clearLocalSession();
-		await showAuthWindow();
-		return null;
-	}
-
-	return session;
+	void confirmSession();
+	return true;
 }
 
 /**
- * Local (keychain-backed) session. `getSession()` refreshes an expired
- * access token, which can itself fail offline — treat that as no session
- * for now rather than letting the rejection escape.
+ * Confirms the stored session with the Auth server via `getUser()`.
+ *
+ * Only a definitive answer from the Auth server (session or user no longer
+ * valid) clears local state and goes to the auth window. Anything else —
+ * offline, server unreachable, rate limit, server error, an unreadable
+ * reply — leaves the overlay open and the refresh token in place. auth-js
+ * keeps retrying the refresh, and a refresh the server rejects arrives as
+ * `SIGNED_OUT` (see `startAuthListener`).
  */
-async function getStoredSession(): Promise<Session | null> {
+async function confirmSession(): Promise<void> {
 	try {
-		const {
-			data: { session },
-		} = await supabase.auth.getSession();
-		return session;
-	} catch {
-		return null;
+		const { data, error } = await supabase.auth.getUser();
+		const rejected = error ? isSessionRejectedError(error) : !data.user;
+		if (!rejected) return;
+
+		await clearLocalSession();
+		await showAuthWindow().catch(logSwitchFailure);
+	} catch (error) {
+		// Not an answer about the session, e.g. the keychain could not be read.
+		console.error("[auth]", error);
 	}
+}
+
+/**
+ * True when the Auth server itself said the session or user is no longer
+ * valid: no session, or a 401 / 403 / 404 reply. These are the same replies
+ * auth-js treats as "already signed out".
+ */
+function isSessionRejectedError(error: AuthError): boolean {
+	if (isAuthSessionMissingError(error)) return true;
+	return isAuthApiError(error) && [401, 403, 404].includes(error.status);
 }
 
 /** If already signed in, open the overlay (used on the auth window). */
 export async function redirectIfAuthenticated() {
 	const { data, error } = await supabase.auth.getUser();
 	if (error || !data.user) return;
-	await showOverlayWindow();
+	await showOverlayWindow().catch(logSwitchFailure);
 }
 
 /**
  * Keeps window state in sync with Auth. Register once near app startup.
  * Returns an unsubscribe function.
  *
- * Page mounts own INITIAL_SESSION handling (`ensureValidSession` /
- * `redirectIfAuthenticated`) so this only reacts to live sign-out /
- * refresh failure.
+ * Both windows go to auth on sign-out or refresh failure. The auth window
+ * also goes to the overlay whenever a session becomes available without
+ * the user signing in again, such as a stored session that could only be
+ * refreshed once the network came back.
  */
 export function startAuthListener(): () => void {
+	const onAuthWindow = getCurrentWebviewWindow().label === AUTH_WINDOW_LABEL;
+
 	const {
 		data: { subscription },
-	} = supabase.auth.onAuthStateChange((event) => {
+	} = supabase.auth.onAuthStateChange((event, session) => {
 		if (event === "SIGNED_OUT") {
-			void showAuthWindow();
+			void showAuthWindow().catch(logSwitchFailure);
+			return;
+		}
+		if (
+			onAuthWindow &&
+			session &&
+			(event === "SIGNED_IN" || event === "TOKEN_REFRESHED")
+		) {
+			void showOverlayWindow().catch(logSwitchFailure);
 		}
 	});
 
 	return () => subscription.unsubscribe();
+}
+
+/** For callers that have nowhere to show a failed window switch. */
+function logSwitchFailure(error: unknown) {
+	console.error("[auth]", error);
 }
 
 async function clearLocalSession() {
