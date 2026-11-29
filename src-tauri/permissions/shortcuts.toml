@@ -8,4 +8,6 @@ permissions = [
   "allow-set-overlay-visibility-shortcut",
   "allow-set-overlay-interactive-shortcut",
   "allow-set-new-chat-shortcut",
+  "allow-suspend-shortcuts",
+  "allow-resume-shortcuts",
 ]

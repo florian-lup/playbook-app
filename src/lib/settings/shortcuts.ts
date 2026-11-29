@@ -6,8 +6,8 @@ import { invoke } from "@tauri-apps/api/core";
  */
 export const DEFAULT_SHORTCUTS = {
 	overlayVisibility: "Control+Space",
-	overlayInteractive: "Shift+Space",
-	newChat: "Control+Shift+N",
+	overlayInteractive: "Shift+Z",
+	newChat: "Shift+X",
 } as const;
 
 type ShortcutId = keyof typeof DEFAULT_SHORTCUTS;
@@ -76,6 +76,16 @@ export async function loadNewChatShortcut(): Promise<string> {
 /** Remap the new-chat shortcut via Rust (re-registers globally). */
 export async function setNewChatShortcut(shortcut: string): Promise<string> {
 	return setShortcut("newChat", shortcut);
+}
+
+/** Unregister every global shortcut so a recording keypress reaches the page. */
+export async function suspendShortcuts(): Promise<void> {
+	await invoke("suspend_shortcuts");
+}
+
+/** Register the shortcuts again after recording ends. */
+export async function resumeShortcuts(): Promise<void> {
+	await invoke("resume_shortcuts");
 }
 
 /**

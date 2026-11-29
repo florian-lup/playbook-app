@@ -13,17 +13,27 @@ use super::handlers::{
 };
 use super::kinds::ShortcutKind;
 
-/// Currently OS-registered shortcut per kind (managed state).
+/// Currently tracked shortcut per kind (managed state).
+///
+/// `suspended` unregisters the OS hooks while a new shortcut is being
+/// recorded. The map stays, so a combo already used by another action is
+/// still rejected.
 #[derive(Default)]
-pub(crate) struct RegisteredShortcuts(Mutex<HashMap<ShortcutKind, String>>);
+pub(crate) struct RegisteredShortcuts {
+    shortcuts: Mutex<HashMap<ShortcutKind, String>>,
+    suspended: Mutex<bool>,
+}
 
 impl RegisteredShortcuts {
     fn get(&self, kind: ShortcutKind) -> Option<String> {
-        self.0.lock().ok().and_then(|map| map.get(&kind).cloned())
+        self.shortcuts
+            .lock()
+            .ok()
+            .and_then(|map| map.get(&kind).cloned())
     }
 
     fn set(&self, kind: ShortcutKind, value: Option<String>) {
-        if let Ok(mut map) = self.0.lock() {
+        if let Ok(mut map) = self.shortcuts.lock() {
             match value {
                 Some(shortcut) => map.insert(kind, shortcut),
                 None => map.remove(&kind),
@@ -72,7 +82,7 @@ fn conflicting_action(
     shortcut: &str,
 ) -> Option<&'static str> {
     let registered = app.state::<RegisteredShortcuts>();
-    let map = registered.0.lock().ok()?;
+    let map = registered.shortcuts.lock().ok()?;
     BINDINGS.iter().find_map(|binding| {
         if binding.kind == target {
             return None;
@@ -130,7 +140,20 @@ pub(super) fn remap_shortcut(
     }
 
     let binding = binding_for(kind);
-    let previous = app.state::<RegisteredShortcuts>().get(kind);
+    let state = app.state::<RegisteredShortcuts>();
+    // While recording, keep the OS hooks off. Remember the new combo and let
+    // resume register it, so the keypress that sets it does not also fire it.
+    let suspended = *state.suspended.lock().map_err(|e| e.to_string())?;
+    if suspended {
+        if let Some(action) = conflicting_action(app, kind, trimmed) {
+            return Err(format!("shortcut is already used by \"{action}\""));
+        }
+        kind.save(app, trimmed)?;
+        state.set(kind, Some(trimmed.to_string()));
+        return Ok(trimmed.to_string());
+    }
+
+    let previous = state.get(kind);
 
     apply_shortcut(app, binding, trimmed)?;
 
@@ -149,6 +172,64 @@ pub(super) fn remap_shortcut(
     }
 
     Ok(trimmed.to_string())
+}
+
+/// Drop the OS hooks without forgetting the shortcuts, so a key pressed
+/// while recording reaches the page instead of firing an action.
+pub(super) fn suspend_shortcuts(app: &AppHandle) -> Result<(), String> {
+    let state = app.state::<RegisteredShortcuts>();
+    let mut suspended = state.suspended.lock().map_err(|e| e.to_string())?;
+    if *suspended {
+        return Ok(());
+    }
+
+    let shortcuts: Vec<String> = state
+        .shortcuts
+        .lock()
+        .map_err(|e| e.to_string())?
+        .values()
+        .cloned()
+        .collect();
+    for shortcut in &shortcuts {
+        let _ = app.global_shortcut().unregister(shortcut.as_str());
+    }
+    *suspended = true;
+    Ok(())
+}
+
+/// Register the tracked shortcuts again after recording ends.
+pub(super) fn resume_shortcuts(app: &AppHandle) -> Result<(), String> {
+    let state = app.state::<RegisteredShortcuts>();
+    {
+        let mut suspended = state.suspended.lock().map_err(|e| e.to_string())?;
+        if !*suspended {
+            return Ok(());
+        }
+        // A second resume returns here, so two overlapping calls cannot both
+        // re-register.
+        *suspended = false;
+    }
+
+    let mut failed = false;
+    for binding in &BINDINGS {
+        let Some(shortcut) = state.get(binding.kind) else {
+            continue;
+        };
+        if let Err(err) = apply_shortcut(app, binding, &shortcut) {
+            failed = true;
+            eprintln!(
+                "failed to restore {} shortcut: {err}",
+                binding.conflict_label
+            );
+        }
+    }
+    if failed {
+        if let Ok(mut suspended) = state.suspended.lock() {
+            *suspended = true;
+        }
+        return Err("failed to restore shortcuts".into());
+    }
+    Ok(())
 }
 
 /// Register every global shortcut from the settings store (startup).

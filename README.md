@@ -8,7 +8,7 @@ Playbook is a Windows desktop overlay for in-game coaching. After sign-in it sit
 - **Overlay.** Transparent, borderless window. Clicks pass through to the game until interactive mode is on. Drag the header grip to move it, and pick which display it lives on.
 - **Chat.** Ask from the overlay input or start a new conversation. Assistant replies are stubbed until the coach is connected.
 - **Game detection.** Matches running processes against a bundled catalogue of Windows game executables and shows the title, plus the patch for games whose exe carries it. On by default; can be turned off in Settings.
-- **Shortcuts.** Global hotkeys for show/hide, interactive mode, and new chat. Defaults are Ctrl+Space, Shift+Space, and Ctrl+Shift+N. Each can be remapped in Settings.
+- **Shortcuts.** Global hotkeys for show/hide, interactive mode, and new chat. Defaults are Ctrl+Space, Shift+Z, and Shift+X. Each can be remapped in Settings.
 - **System.** Tray icon, single instance, launch at startup, start hidden, always on top, sound, and appearance (mode, theme, overlay opacity).
 
 ## Stack

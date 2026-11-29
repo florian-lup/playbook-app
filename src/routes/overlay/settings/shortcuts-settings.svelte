@@ -9,9 +9,11 @@
 	import {
 		formatAcceleratorForDisplay,
 		keyboardEventToAccelerator,
+		resumeShortcuts,
 		setNewChatShortcut,
 		setOverlayInteractiveShortcut,
 		setOverlayVisibilityShortcut,
+		suspendShortcuts,
 	} from "$lib/settings/shortcuts";
 
 	type ShortcutId = "visibility" | "interactive" | "newChat";
@@ -48,7 +50,26 @@
 	let newChatShortcut = $state("");
 	let recording = $state<ShortcutId | null>(null);
 	let pending = $state(false);
-	let error = $state<string | null>(null);
+	/** Shortcut row that rejected a combo already used by another action. */
+	let alreadyUsed = $state<ShortcutId | null>(null);
+	let alreadyUsedTimer: ReturnType<typeof setTimeout> | undefined;
+
+	const ALREADY_USED_MS = 3000;
+
+	// Bumped on every start and every disarm, so a start that finishes after
+	// the user cancelled does not leave the row in recording mode.
+	let request = 0;
+	let suspended = false;
+	let tail: Promise<void> = Promise.resolve();
+
+	function enqueue(task: () => Promise<void>): Promise<void> {
+		const run = tail.then(task, task);
+		tail = run.then(
+			() => undefined,
+			() => undefined,
+		);
+		return run;
+	}
 
 	onMount(() => {
 		let cancelled = false;
@@ -63,8 +84,65 @@
 		return () => {
 			cancelled = true;
 			invalidateShortcutsSnapshot();
+			clearTimeout(alreadyUsedTimer);
+			void disarmRecording();
 		};
 	});
+
+	function clearAlreadyUsed() {
+		clearTimeout(alreadyUsedTimer);
+		alreadyUsed = null;
+	}
+
+	function showAlreadyUsed(id: ShortcutId) {
+		alreadyUsed = id;
+		clearTimeout(alreadyUsedTimer);
+		alreadyUsedTimer = setTimeout(() => {
+			alreadyUsed = null;
+		}, ALREADY_USED_MS);
+	}
+
+	function isAlreadyUsed(e: unknown): boolean {
+		const message = e instanceof Error ? e.message : String(e);
+		return message.toLowerCase().includes("already used");
+	}
+
+	async function startRecording(id: ShortcutId) {
+		clearAlreadyUsed();
+		const token = ++request;
+		try {
+			await enqueue(async () => {
+				if (token !== request) return;
+				if (suspended) return;
+				await suspendShortcuts();
+				suspended = true;
+			});
+		} catch (e) {
+			if (token !== request) return;
+			if (isAlreadyUsed(e)) showAlreadyUsed(id);
+			return;
+		}
+		if (token !== request) return;
+		recording = id;
+	}
+
+	function cancelRecording() {
+		void disarmRecording();
+	}
+
+	async function disarmRecording() {
+		request += 1;
+		recording = null;
+		try {
+			await enqueue(async () => {
+				if (!suspended) return;
+				await resumeShortcuts();
+				suspended = false;
+			});
+		} catch {
+			// Restoring the hotkeys failed. A conflict on the row stays visible.
+		}
+	}
 
 	function getValue(id: ShortcutId): string {
 		switch (id) {
@@ -91,15 +169,6 @@
 		}
 	}
 
-	function startRecording(id: ShortcutId) {
-		error = null;
-		recording = id;
-	}
-
-	function cancelRecording() {
-		recording = null;
-	}
-
 	async function handleKeyDown(event: KeyboardEvent) {
 		if (!recording || pending) return;
 
@@ -120,7 +189,7 @@
 
 		recording = null;
 		pending = true;
-		error = null;
+		clearAlreadyUsed();
 
 		const previous = getValue(id);
 		setValue(id, accelerator);
@@ -128,9 +197,10 @@
 			setValue(id, await shortcut.save(accelerator));
 		} catch (e) {
 			setValue(id, previous);
-			error = e instanceof Error ? e.message : String(e);
+			if (isAlreadyUsed(e)) showAlreadyUsed(id);
 		} finally {
 			pending = false;
+			await disarmRecording();
 		}
 	}
 
@@ -151,11 +221,16 @@
 					<Field.Description>{shortcut.description}</Field.Description>
 				</Field.Content>
 				<div class="flex w-full items-center justify-between gap-2">
-					<kbd
-						class="bg-muted text-muted-foreground inline-flex h-8 items-center rounded-md px-2.5 font-mono text-xs"
-					>
-						{displayValue(shortcut.id)}
-					</kbd>
+					<div class="flex min-w-0 items-center gap-2">
+						<kbd
+							class="bg-muted text-muted-foreground inline-flex h-8 shrink-0 items-center rounded-md px-2.5 font-mono text-xs"
+						>
+							{displayValue(shortcut.id)}
+						</kbd>
+						{#if alreadyUsed === shortcut.id}
+							<span class="text-destructive text-xs" role="alert">Already used</span>
+						{/if}
+					</div>
 					<!-- Keep one button in the DOM so dialog focus trap doesn't jump to the top. -->
 					<Button
 						type="button"
@@ -173,8 +248,5 @@
 				</div>
 			</Field.Field>
 		{/each}
-		{#if error}
-			<Field.FieldError>{error}</Field.FieldError>
-		{/if}
 	</Field.Group>
 {/if}

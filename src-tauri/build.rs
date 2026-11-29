@@ -26,6 +26,8 @@ const COMMANDS: &[&str] = &[
     "set_overlay_visibility_shortcut",
     "set_overlay_interactive_shortcut",
     "set_new_chat_shortcut",
+    "suspend_shortcuts",
+    "resume_shortcuts",
     "enable_overlay_focus",
     "release_overlay_focus",
 ];

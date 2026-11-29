@@ -3,7 +3,9 @@
 use tauri::AppHandle;
 
 use super::kinds::ShortcutKind;
-use super::registry::remap_shortcut;
+use super::registry::{
+    remap_shortcut, resume_shortcuts as resume_registered, suspend_shortcuts as suspend_registered,
+};
 
 /// Stored override, else default.
 #[tauri::command]
@@ -42,4 +44,16 @@ pub fn set_overlay_interactive_shortcut(
 #[tauri::command]
 pub fn set_new_chat_shortcut(app: AppHandle, shortcut: String) -> Result<String, String> {
     remap_shortcut(&app, ShortcutKind::NewChat, shortcut)
+}
+
+/// Unregister every global shortcut while the user is recording a new one.
+#[tauri::command]
+pub fn suspend_shortcuts(app: AppHandle) -> Result<(), String> {
+    suspend_registered(&app)
+}
+
+/// Register the shortcuts again after recording ends.
+#[tauri::command]
+pub fn resume_shortcuts(app: AppHandle) -> Result<(), String> {
+    resume_registered(&app)
 }

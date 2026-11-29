@@ -92,7 +92,7 @@ This is a Tauri 2 app: a SvelteKit frontend at the repo root and a Rust backend 
         │   ├── kinds.rs      # Shortcut kinds: settings keys, defaults, persistence
         │   ├── handlers.rs   # What each shortcut press does
         │   ├── registry.rs   # OS registration, conflicts, remap rollback
-        │   └── commands.rs   # Frontend get/set commands
+        │   └── commands.rs   # Frontend get/set and record suspend/resume commands
         ├── overlay/      # Overlay feature (owns its settings keys)
         │   ├── mod.rs
         │   ├── create.rs     # Overlay window creation + show_overlay
