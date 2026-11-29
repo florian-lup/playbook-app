@@ -91,15 +91,22 @@ pub fn set_overlay_monitor(app: AppHandle, name: Option<String>) -> Result<(), S
     center_on_monitor(&window, &monitor)
 }
 
-/// Place a new overlay window: centered on the preferred monitor, then moved
-/// to the saved position if that is still on a connected monitor.
+/// Place a new overlay window on the preferred monitor.
+///
+/// A saved position is kept only when it still lies on that monitor. Dragging
+/// the overlay onto another display does not change the preference, so the
+/// next launch returns to the monitor chosen in Settings.
 pub(super) fn apply_overlay_placement(
     app: &AppHandle,
     window: &WebviewWindow,
 ) -> Result<(), String> {
     let monitor = resolve_target_monitor(app, stored_monitor(app).as_deref())?;
     center_on_monitor(window, &monitor)?;
-    window.restore_state(SAVED_STATE).map_err(|e| e.to_string())
+    let restored = window.restore_state(SAVED_STATE).is_ok();
+    if restored && !window_on_monitor(window, &monitor)? {
+        center_on_monitor(window, &monitor)?;
+    }
+    Ok(())
 }
 
 /// Debounced `Moved` listener — writes the position to disk as the overlay
@@ -186,6 +193,22 @@ fn resolve_target_monitor(app: &AppHandle, name: Option<&str>) -> Result<Monitor
         .map_err(|e| e.to_string())?
         .or_else(|| app.available_monitors().ok()?.into_iter().next())
         .ok_or_else(|| "no monitors available".to_string())
+}
+
+fn window_on_monitor(window: &WebviewWindow, monitor: &Monitor) -> Result<bool, String> {
+    let pos = window.outer_position().map_err(|e| e.to_string())?;
+    let size = window.outer_size().map_err(|e| e.to_string())?;
+    let center_x = pos.x.saturating_add(size.width as i32 / 2);
+    let center_y = pos.y.saturating_add(size.height as i32 / 2);
+    Ok(monitor_contains_point(monitor, center_x, center_y))
+}
+
+fn monitor_contains_point(monitor: &Monitor, x: i32, y: i32) -> bool {
+    let origin = monitor.position();
+    let size = monitor.size();
+    let right = origin.x.saturating_add(size.width as i32);
+    let bottom = origin.y.saturating_add(size.height as i32);
+    x >= origin.x && x < right && y >= origin.y && y < bottom
 }
 
 fn center_on_monitor(window: &WebviewWindow, monitor: &Monitor) -> Result<(), String> {

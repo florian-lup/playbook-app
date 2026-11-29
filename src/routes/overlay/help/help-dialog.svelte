@@ -11,32 +11,54 @@
 	import {
 		DEFAULT_SHORTCUTS,
 		formatAcceleratorForDisplay,
+		loadNewChatShortcut,
+		loadOverlayInteractiveShortcut,
+		loadOverlayVisibilityShortcut,
 	} from "$lib/settings/shortcuts";
 	import { cn } from "$lib/utils.js";
 
-	const tips = [
+	let open = $state(false);
+	let showHide = $state<string>(DEFAULT_SHORTCUTS.overlayVisibility);
+	let interactive = $state<string>(DEFAULT_SHORTCUTS.overlayInteractive);
+	let newChat = $state<string>(DEFAULT_SHORTCUTS.newChat);
+
+	const tips = $derived([
 		{
 			title: "Show / hide",
-			body: `Press ${formatAcceleratorForDisplay(DEFAULT_SHORTCUTS.overlayVisibility)} to toggle the overlay.`,
+			body: `Press ${formatAcceleratorForDisplay(showHide)} to toggle the overlay.`,
 		},
 		{
 			title: "Interactive mode",
-			body: `Press ${formatAcceleratorForDisplay(DEFAULT_SHORTCUTS.overlayInteractive)} to click the overlay. When off, clicks pass through to your game.`,
+			body: `Press ${formatAcceleratorForDisplay(interactive)} to click the overlay. When off, clicks pass through to your game.`,
 		},
 		{
 			title: "Chat",
-			body: `Ask questions in the input below. ${formatAcceleratorForDisplay(DEFAULT_SHORTCUTS.newChat)} starts a new chat.`,
+			body: `Ask questions in the input below. ${formatAcceleratorForDisplay(newChat)} starts a new chat.`,
 		},
 		{
 			title: "Move & settings",
 			body: "Drag the grip in the header to move the window. Open Settings to change appearance, system options, and shortcuts.",
 		},
-	] as const;
+	]);
 
-	let open = $state(false);
+	let shortcutLoad = 0;
+
+	async function loadShortcuts() {
+		const load = ++shortcutLoad;
+		const [visibility, interactiveShortcut, newChatShortcut] = await Promise.all([
+			loadOverlayVisibilityShortcut(),
+			loadOverlayInteractiveShortcut(),
+			loadNewChatShortcut(),
+		]);
+		if (load !== shortcutLoad) return;
+		showHide = visibility;
+		interactive = interactiveShortcut;
+		newChat = newChatShortcut;
+	}
 
 	onMount(() => {
 		let cancelled = false;
+		void loadShortcuts();
 		void (async () => {
 			const completed = await loadOnboardingCompleted();
 			if (cancelled || completed) return;
@@ -44,11 +66,15 @@
 		})();
 		return () => {
 			cancelled = true;
+			shortcutLoad += 1;
 		};
 	});
 
 	function handleOpenChange(isOpen: boolean) {
-		if (isOpen) return;
+		if (isOpen) {
+			void loadShortcuts();
+			return;
+		}
 		void markOnboardingCompleted();
 	}
 </script>

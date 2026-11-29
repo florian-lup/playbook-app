@@ -24,7 +24,9 @@
 
 	let ready = $state(false);
 	let mode = $state<Mode>("dark");
-	let theme = $state<Theme>("neutral");
+	let theme = $state<Theme | "">("neutral");
+	/** Last theme actually applied. Clicking it again clears the group; this puts it back. */
+	let appliedTheme = $state<Theme>("neutral");
 	let overlayOpacity = $state(50);
 	let modePending = $state(false);
 	let themePending = $state(false);
@@ -37,6 +39,7 @@
 			if (cancelled) return;
 			mode = snapshot.mode;
 			theme = snapshot.theme;
+			appliedTheme = snapshot.theme;
 			overlayOpacity = snapshot.overlayOpacity;
 			ready = true;
 		})();
@@ -65,25 +68,31 @@
 		}
 	}
 
+	function isTheme(value: string | undefined): value is Theme {
+		return (
+			typeof value === "string" &&
+			(THEMES as readonly string[]).includes(value)
+		);
+	}
+
 	async function handleThemeChange(value: string | undefined) {
-		if (
-			!value ||
-			!(THEMES as readonly string[]).includes(value) ||
-			themePending ||
-			value === theme
-		) {
+		// The group clears itself when the active theme is clicked, and the
+		// bind writes that empty value before this runs.
+		if (!isTheme(value) || themePending || value === appliedTheme) {
+			theme = appliedTheme;
 			return;
 		}
-		const next = value as Theme;
-
-		const previous = theme;
+		const next = value;
+		const previous = appliedTheme;
 		theme = next;
+		appliedTheme = next;
 		applyTheme(next);
 		themePending = true;
 		try {
 			await saveTheme(next);
 		} catch {
 			theme = previous;
+			appliedTheme = previous;
 			applyTheme(previous);
 		} finally {
 			themePending = false;
@@ -146,7 +155,7 @@
 				type="single"
 				variant="outline"
 				size="sm"
-				value={theme}
+				bind:value={theme}
 				onValueChange={handleThemeChange}
 			>
 				<ToggleGroup.Item value="neutral">Neutral</ToggleGroup.Item>
