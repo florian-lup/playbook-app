@@ -1,9 +1,17 @@
-[[permission]]
-identifier = "allow-enable-overlay-focus"
-description = "Allows re-enabling overlay keyboard focus after a focus release"
-commands.allow = ["enable_overlay_focus"]
+[[set]]
+identifier = "overlay-focus"
+description = "Take keyboard focus for the overlay and give it back to the previous app"
+permissions = ["allow-enable-overlay-focus", "allow-release-overlay-focus"]
 
-[[permission]]
-identifier = "allow-release-overlay-focus"
-description = "Allows releasing overlay focus back to the previously focused app"
-commands.allow = ["release_overlay_focus"]
+[[set]]
+identifier = "overlay-settings"
+description = "Read and change the overlay window settings: always on top, launch hidden, and preferred monitor"
+permissions = [
+  "allow-get-always-on-top",
+  "allow-set-always-on-top",
+  "allow-get-launch-hidden",
+  "allow-set-launch-hidden",
+  "allow-list-monitors",
+  "allow-get-overlay-monitor",
+  "allow-set-overlay-monitor",
+]

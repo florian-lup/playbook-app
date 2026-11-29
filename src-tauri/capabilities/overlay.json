@@ -1,32 +1,19 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "overlay",
-  "description": "Overlay-only: settings, autostart, always-on-top, game detection, shortcut remap, app exit/relaunch",
+  "description": "Overlay-only: JS settings store, overlay focus and settings, game detection, shortcut remap, auto launch, app exit/relaunch",
   "windows": [
     "overlay"
   ],
   "permissions": [
-    "store:default",
-    "autostart:default",
+    "store:allow-load",
+    "store:allow-get",
+    "store:allow-set",
     "process:default",
-    "core:window:allow-set-always-on-top",
-    "allow-enable-overlay-focus",
-    "allow-release-overlay-focus",
-    "allow-get-detected-game",
-    "allow-get-game-detection",
-    "allow-set-game-detection",
-    "allow-get-always-on-top",
-    "allow-set-always-on-top",
-    "allow-get-launch-hidden",
-    "allow-set-launch-hidden",
-    "allow-list-monitors",
-    "allow-get-overlay-monitor",
-    "allow-set-overlay-monitor",
-    "allow-get-overlay-visibility-shortcut",
-    "allow-get-overlay-interactive-shortcut",
-    "allow-get-new-chat-shortcut",
-    "allow-set-overlay-visibility-shortcut",
-    "allow-set-overlay-interactive-shortcut",
-    "allow-set-new-chat-shortcut"
+    "overlay-focus",
+    "overlay-settings",
+    "game-detection",
+    "shortcut-settings",
+    "auto-launch"
   ]
 }

@@ -7,6 +7,7 @@
 use tauri::AppHandle;
 
 use crate::auth;
+use crate::autostart;
 use crate::window;
 use crate::window_label;
 
@@ -18,9 +19,12 @@ use super::prefs;
 ///
 /// `start_hidden`: build the webview invisible so a slow create (WebView2)
 /// does not flash beside a window we are about to close; caller must `show`
-/// it. When false, visibility follows the `launchHidden` pref (cold start).
+/// it. When false (cold start), the overlay is shown unless the `launchHidden`
+/// pref is on and the OS started the app at system startup.
 pub(crate) fn create_overlay_window(app: &AppHandle, start_hidden: bool) -> Result<(), String> {
-    let visible = !start_hidden && !prefs::launch_hidden(app);
+    // A launch by the user always shows the overlay.
+    let hidden_launch = prefs::launch_hidden(app) && autostart::launched_at_startup();
+    let visible = !start_hidden && !hidden_launch;
 
     let created = window::create_from_config(app, window_label::OVERLAY, |builder| {
         // Never steal game focus on create (startup, shortcut, post-auth).

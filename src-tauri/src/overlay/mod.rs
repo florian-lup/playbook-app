@@ -15,6 +15,7 @@ pub use create::show_overlay;
 pub(crate) use focus::external_foreground_pid;
 pub(crate) use focus::PrevForeground;
 pub use focus::{enable_overlay_focus, release_overlay_focus};
+pub(crate) use placement::window_state_plugin;
 pub use placement::{get_overlay_monitor, list_monitors, set_overlay_monitor};
 pub use prefs::{get_always_on_top, get_launch_hidden, set_always_on_top, set_launch_hidden};
 pub(crate) use visibility::toggle_visibility;

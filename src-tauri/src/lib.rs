@@ -1,4 +1,5 @@
 mod auth;
+mod autostart;
 mod game;
 mod overlay;
 mod settings_store;
@@ -8,6 +9,7 @@ mod window;
 mod window_label;
 
 use auth::{clear_session, get_session, has_stored_session, save_session};
+use autostart::{get_auto_launch, set_auto_launch};
 use game::{get_detected_game, get_game_detection, set_game_detection};
 use overlay::{
     enable_overlay_focus, get_always_on_top, get_launch_hidden, get_overlay_monitor, list_monitors,
@@ -33,7 +35,8 @@ pub fn run() {
     {
         builder = builder
             .plugin(tauri_plugin_global_shortcut::Builder::new().build())
-            .plugin(tauri_plugin_autostart::Builder::new().build())
+            .plugin(autostart::plugin())
+            .plugin(overlay::window_state_plugin())
             .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
                 tray::show_window(app);
             }));
@@ -50,6 +53,8 @@ pub fn run() {
             get_detected_game,
             get_game_detection,
             set_game_detection,
+            get_auto_launch,
+            set_auto_launch,
             get_always_on_top,
             set_always_on_top,
             get_launch_hidden,
@@ -78,6 +83,7 @@ pub fn run() {
             #[cfg(desktop)]
             {
                 shortcuts::register_all(app.handle());
+                autostart::sync(app.handle());
             }
 
             Ok(())

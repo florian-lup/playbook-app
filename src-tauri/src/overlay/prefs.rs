@@ -1,7 +1,8 @@
 //! Overlay window preferences: always-on-top and launch-hidden.
 //!
 //! Each setter persists to the settings store and applies immediately where
-//! that makes sense (always-on-top); launch-hidden only affects cold start.
+//! that makes sense (always-on-top); launch-hidden only affects a launch at
+//! system startup.
 
 use tauri::{AppHandle, Manager};
 
@@ -36,7 +37,8 @@ pub fn get_launch_hidden(app: AppHandle) -> bool {
     launch_hidden(&app)
 }
 
-/// Persist override — takes effect on the next cold launch of the overlay.
+/// Persist override — takes effect the next time the OS starts the app at
+/// system startup.
 #[tauri::command]
 pub fn set_launch_hidden(app: AppHandle, value: bool) -> Result<(), String> {
     settings_store::save_bool(&app, LAUNCH_HIDDEN_KEY, value)
@@ -47,7 +49,7 @@ pub(super) fn always_on_top(app: &AppHandle) -> bool {
     settings_store::read_bool(app, ALWAYS_ON_TOP_KEY, DEFAULT_ALWAYS_ON_TOP)
 }
 
-/// Whether the overlay should start hidden on cold launch.
+/// Whether the overlay should start hidden when the OS starts the app.
 pub(super) fn launch_hidden(app: &AppHandle) -> bool {
     settings_store::read_bool(app, LAUNCH_HIDDEN_KEY, DEFAULT_LAUNCH_HIDDEN)
 }

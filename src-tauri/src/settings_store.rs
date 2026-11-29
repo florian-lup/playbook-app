@@ -2,7 +2,7 @@
 //!
 //! This module only knows how to read/write the store file. Each feature owns
 //! its own keys, defaults, and value shapes (`shortcuts/`, `overlay/prefs.rs`,
-//! `overlay/placement.rs`).
+//! `overlay/placement.rs`, `game/prefs.rs`, `autostart.rs`).
 
 use serde::de::DeserializeOwned;
 use serde::Serialize;

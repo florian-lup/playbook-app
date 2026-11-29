@@ -142,13 +142,12 @@
 	}
 
 	async function handleDisplaySelect(next: string) {
-		if (displayPending || next === overlayMonitor) {
-			displayOpen = false;
-			return;
-		}
+		displayOpen = false;
+		// Picking the current choice again still runs: the overlay may have been
+		// dragged elsewhere, and this moves it back.
+		if (displayPending) return;
 		const previous = overlayMonitor;
 		overlayMonitor = next;
-		displayOpen = false;
 		displayPending = true;
 		try {
 			await setOverlayMonitor(next === "" ? null : next);
@@ -240,7 +239,9 @@
 		<Field.Field orientation="horizontal">
 			<Field.Content>
 				<Field.Label for="launch-hidden">Launch hidden</Field.Label>
-				<Field.Description>Overlay stays hidden on launch</Field.Description>
+				<Field.Description
+					>Keep the overlay hidden when Playbook starts with your PC</Field.Description
+				>
 			</Field.Content>
 			<Switch
 				id="launch-hidden"

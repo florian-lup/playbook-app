@@ -1,0 +1,4 @@
+[[set]]
+identifier = "auto-launch"
+description = "Read and change whether the app launches at system startup"
+permissions = ["allow-get-auto-launch", "allow-set-auto-launch"]

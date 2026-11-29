@@ -1,17 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
-import { getCurrentWindow } from "@tauri-apps/api/window";
-import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
-import {
-	getStore,
-	loadStoreValue,
-	saveStoreValue,
-} from "$lib/settings/persistence";
+import { loadStoreValue, saveStoreValue } from "$lib/settings/persistence";
 
 /**
  * Defaults for system settings.
- * `alwaysOnTop` / `launchHidden` / `gameDetection` are paint placeholders
- * until Rust loaders resolve — keep those in sync with `DEFAULT_*` in
- * `overlay/prefs.rs` and `game/prefs.rs`.
+ * `autoLaunch` / `alwaysOnTop` / `launchHidden` / `gameDetection` are paint
+ * placeholders until Rust loaders resolve — keep those in sync with
+ * `DEFAULT_*` in `autostart.rs`, `overlay/prefs.rs` and `game/prefs.rs`.
  * Native settings are read/written only via Rust commands (not the JS store).
  *
  * Model: missing store key → default; user change → persist override.
@@ -47,51 +41,6 @@ export async function saveSoundEffects(value: boolean): Promise<void> {
 	soundEffectsCache = value;
 }
 
-/**
- * OS registration is the source of truth after the first choice.
- * On first run (no stored preference), apply the default by enabling autostart.
- */
-export async function loadAutoLaunch(): Promise<boolean> {
-	try {
-		const store = await getStore();
-		const stored = await store.get<boolean>("autoLaunch");
-
-		if (typeof stored !== "boolean") {
-			try {
-				await setAutoLaunch(DEFAULT_SYSTEM.autoLaunch);
-				return DEFAULT_SYSTEM.autoLaunch;
-			} catch {
-				// OS registration failed — report the real state, not the intent,
-				// so the toggle doesn't show enabled while autostart isn't registered.
-				try {
-					return await isEnabled();
-				} catch {
-					return false;
-				}
-			}
-		}
-
-		try {
-			return await isEnabled();
-		} catch {
-			return stored;
-		}
-	} catch {
-		return DEFAULT_SYSTEM.autoLaunch;
-	}
-}
-
-export async function setAutoLaunch(value: boolean): Promise<void> {
-	if (value) {
-		await enable();
-	} else {
-		await disable();
-	}
-
-	const store = await getStore();
-	await store.set("autoLaunch", value);
-}
-
 /** Stored override, else Rust default. Falls back to the default on failure. */
 async function loadRustBool(
 	command: string,
@@ -108,14 +57,22 @@ async function setRustBool(command: string, value: boolean): Promise<void> {
 	await invoke(command, { value });
 }
 
+/**
+ * Whether the OS starts the app at system startup. Rust applies the default
+ * on first run; this reads the OS registration, not a stored copy.
+ */
+export async function loadAutoLaunch(): Promise<boolean> {
+	return loadRustBool("get_auto_launch", DEFAULT_SYSTEM.autoLaunch);
+}
+
+/** Register or unregister with the OS via Rust, then persist the choice. */
+export async function setAutoLaunch(value: boolean): Promise<void> {
+	await setRustBool("set_auto_launch", value);
+}
+
 /** Stored override, else Rust default. Falls back to the default on failure. */
 export async function loadAlwaysOnTop(): Promise<boolean> {
 	return loadRustBool("get_always_on_top", DEFAULT_SYSTEM.alwaysOnTop);
-}
-
-/** Apply always-on-top to the current window without rewriting the store. */
-export async function applyAlwaysOnTop(value: boolean): Promise<void> {
-	await getCurrentWindow().setAlwaysOnTop(value);
 }
 
 /** Persist via Rust and apply to the overlay window. */
@@ -128,7 +85,7 @@ export async function loadLaunchHidden(): Promise<boolean> {
 	return loadRustBool("get_launch_hidden", DEFAULT_SYSTEM.launchHidden);
 }
 
-/** Persist via Rust — takes effect on the next cold launch of the overlay. */
+/** Persist via Rust — takes effect the next time the OS starts the app at system startup. */
 export async function setLaunchHidden(value: boolean): Promise<void> {
 	await setRustBool("set_launch_hidden", value);
 }

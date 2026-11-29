@@ -1,14 +1,11 @@
-[[permission]]
-identifier = "allow-set-overlay-visibility-shortcut"
-description = "Allows remapping the overlay show/hide global shortcut"
-commands.allow = ["set_overlay_visibility_shortcut"]
-
-[[permission]]
-identifier = "allow-set-overlay-interactive-shortcut"
-description = "Allows remapping the overlay interactive mode (click-through) global shortcut"
-commands.allow = ["set_overlay_interactive_shortcut"]
-
-[[permission]]
-identifier = "allow-set-new-chat-shortcut"
-description = "Allows remapping the new-chat global shortcut"
-commands.allow = ["set_new_chat_shortcut"]
+[[set]]
+identifier = "shortcut-settings"
+description = "Read and remap the global shortcuts"
+permissions = [
+  "allow-get-overlay-visibility-shortcut",
+  "allow-get-overlay-interactive-shortcut",
+  "allow-get-new-chat-shortcut",
+  "allow-set-overlay-visibility-shortcut",
+  "allow-set-overlay-interactive-shortcut",
+  "allow-set-new-chat-shortcut",
+]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-show-auth"
+description = "Enables the show_auth command without any pre-configured scope."
+commands.allow = ["show_auth"]
+
+[[permission]]
+identifier = "deny-show-auth"
+description = "Denies the show_auth command without any pre-configured scope."
+commands.deny = ["show_auth"]

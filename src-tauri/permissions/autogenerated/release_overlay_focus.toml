@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-release-overlay-focus"
+description = "Enables the release_overlay_focus command without any pre-configured scope."
+commands.allow = ["release_overlay_focus"]
+
+[[permission]]
+identifier = "deny-release-overlay-focus"
+description = "Denies the release_overlay_focus command without any pre-configured scope."
+commands.deny = ["release_overlay_focus"]

@@ -8,10 +8,7 @@
   ],
   "permissions": [
     "core:default",
-    "allow-save-session",
-    "allow-clear-session",
-    "allow-get-session",
-    "allow-show-auth",
-    "allow-show-overlay"
+    "session",
+    "window-switch"
   ]
 }

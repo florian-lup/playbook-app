@@ -8,11 +8,7 @@
 	import { Button } from "$lib/components/ui/button/index.js";
 	import * as Tooltip from "$lib/components/ui/tooltip/index.js";
 	import { ensureSignedIn } from "$lib/auth/session";
-	import {
-		applyAlwaysOnTop,
-		loadAlwaysOnTop,
-		loadSoundEffects,
-	} from "$lib/settings/system";
+	import { loadSoundEffects } from "$lib/settings/system";
 	import { Chat } from "./chat/chat.svelte";
 	import ChatHistory from "./chat/chat-history.svelte";
 	import ChatInput from "./chat/chat-input.svelte";
@@ -36,21 +32,11 @@
 		const unlisteners: Array<() => void> = [];
 
 		void (async () => {
-			const [signedIn, , alwaysOnTop] = await Promise.all([
+			const [signedIn] = await Promise.all([
 				ensureSignedIn(),
 				// Populate the sound-effects cache for chat cues.
 				loadSoundEffects(),
-				loadAlwaysOnTop(),
 			]);
-			if (cancelled) return;
-
-			// Keep window flag in sync even if the overlay was created earlier
-			// with a stale always-on-top value.
-			try {
-				await applyAlwaysOnTop(alwaysOnTop);
-			} catch {
-				// Window API may be unavailable during teardown.
-			}
 			if (cancelled) return;
 			if (signedIn) ready = true;
 		})();

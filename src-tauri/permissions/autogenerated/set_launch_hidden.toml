@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-set-launch-hidden"
+description = "Enables the set_launch_hidden command without any pre-configured scope."
+commands.allow = ["set_launch_hidden"]
+
+[[permission]]
+identifier = "deny-set-launch-hidden"
+description = "Denies the set_launch_hidden command without any pre-configured scope."
+commands.deny = ["set_launch_hidden"]

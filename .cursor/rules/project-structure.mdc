@@ -66,22 +66,23 @@ This is a Tauri 2 app: a SvelteKit frontend at the repo root and a Rust backend 
 └── src-tauri/            # Rust / Tauri backend (Cargo project)
     ├── Cargo.toml
     ├── Cargo.lock
-    ├── build.rs          # tauri_build::build()
+    ├── build.rs          # tauri_build + COMMANDS list (generates an allow-<command> permission per command)
     ├── tauri.conf.json   # App config + CLI project marker
     ├── capabilities/     # Which permissions each window may use
-    │   ├── shared.json   # Both windows (session + show_auth / show_overlay)
+    │   ├── shared.json   # Both windows (session + window-switch sets)
     │   ├── auth.json     # Auth-only
-    │   └── overlay.json  # Overlay-only (settings, focus, game, shortcuts, …)
-    ├── permissions/      # Custom command ACL definitions (.toml)
-    │   ├── auth.toml
-    │   ├── game.toml     # Detected game + game-detection setting get/set
-    │   ├── overlay.toml  # enable/release overlay focus
-    │   ├── settings.toml # Prefs, shortcut getters, monitor list/get/set
-    │   └── shortcuts.toml # Shortcut remap setters
+    │   └── overlay.json  # Overlay-only (JS store load/get/set, focus, settings, game, shortcuts, auto launch)
+    ├── permissions/      # Permission sets grouping the generated allow-<command> permissions (.toml)
+    │   ├── auth.toml     # session, window-switch
+    │   ├── autostart.toml # auto-launch
+    │   ├── game.toml     # game-detection
+    │   ├── overlay.toml  # overlay-focus, overlay-settings (always-on-top, launch-hidden, monitor)
+    │   └── shortcuts.toml # shortcut-settings (get + remap)
     ├── icons/            # Bundle icons (tauri icon / conf reference)
     └── src/
         ├── main.rs       # Desktop entry — calls playbook_app_lib::run()
         ├── lib.rs        # Builder, plugins, managed state, invoke handlers, setup
+        ├── autostart.rs  # Auto launch: OS registration, first-run default, get/set commands, startup-launch flag
         ├── tray.rs       # System tray setup
         ├── window.rs     # Generic window plumbing: build from config, show, switch (show_auth), window-in-use gate
         ├── window_label.rs
@@ -97,7 +98,7 @@ This is a Tauri 2 app: a SvelteKit frontend at the repo root and a Rust backend 
         │   ├── create.rs     # Overlay window creation + show_overlay
         │   ├── click_through.rs
         │   ├── focus.rs
-        │   ├── placement.rs  # Monitor/position persistence + geometry apply
+        │   ├── placement.rs  # Preferred monitor setting + position via the window-state plugin
         │   ├── prefs.rs      # always-on-top / launch-hidden (persist + apply)
         │   └── visibility.rs
         ├── game/         # Running-game detection
@@ -117,11 +118,15 @@ This is a Tauri 2 app: a SvelteKit frontend at the repo root and a Rust backend 
 
 - Tauri builds like a static web host: the frontend is compiled to static files first (`pnpm build` → `build/`), then the Rust project bundles them (`frontendDist` in `tauri.conf.json`).
 - `tauri.conf.json` is the main Tauri config (app id, windows, dev URL, bundle). It also marks the Rust project for the Tauri CLI. Windows use labels `auth` and `overlay` (`create: false`; Rust creates the right one at startup).
-- `capabilities/` grants permissions per window (`shared`, `auth`, `overlay`). Custom command permissions live under `permissions/` and are referenced from capabilities by identifier.
+- `capabilities/` grants permissions per window (`shared`, `auth`, `overlay`). Each window gets only what it uses: for plugins, name the individual `allow-*` permissions rather than `<plugin>:default`.
+- **Command permissions are generated, then grouped:** `build.rs` lists every command in `COMMANDS`; Tauri generates an `allow-<command>` permission for each (underscores become dashes). `permissions/*.toml` holds only `[[set]]` entries that group those by feature, and capabilities grant the sets. A command missing from `COMMANDS` cannot be called from any window. Do not hand-write `[[permission]]` blocks for commands.
 - `icons/` is the default output of `tauri icon` and is referenced from `tauri.conf.json` → `bundle` → `icon`.
-- `build.rs` runs `tauri_build::build()` for Tauri’s build system.
+- `build.rs` runs `tauri_build` with the app command list (see above).
 - Put Rust app logic in `src-tauri/src/lib.rs` and modules split from it. Keep `main.rs` as the thin desktop entry that calls `playbook_app_lib::run()` — that name matches `[lib.name]` in `Cargo.toml`.
-- **Features own their settings (Rust):** `settings_store.rs` only provides generic typed access to the `settings.json` store (`read_value` / `save_value` plus bool convenience wrappers). Each feature owns its keys, defaults, and get/set commands (`shortcuts/`, `overlay/prefs.rs`, `overlay/placement.rs`, `game/prefs.rs`) — persist and apply live together beside the feature.
+- **Features own their settings (Rust):** `settings_store.rs` only provides generic typed access to the `settings.json` store (`read_value` / `save_value` plus bool convenience wrappers). Each feature owns its keys, defaults, and get/set commands (`shortcuts/`, `overlay/prefs.rs`, `overlay/placement.rs`, `game/prefs.rs`, `autostart.rs`) — persist and apply live together beside the feature.
+- **Native settings go through Rust commands, never the webview:** anything that touches the OS or a window (auto launch, always-on-top, shortcuts, monitor) is read and applied in Rust. The webview holds no plugin permission for them; the JS store is for JS-only values (appearance, sound, onboarding).
+- **Auto launch (`autostart.rs`):** the OS registration is the source of truth. `sync` runs at startup: it applies the default once (first run) and refreshes an enabled entry so it carries the current exe path and the `--autostart` argument; it does nothing in dev. `launchHidden` only hides the overlay when the app was started with that argument.
+- **Overlay position is not a setting:** the window-state plugin stores it in `.window-state.json` (position only, auth window excluded). `overlay/placement.rs` centers a new overlay on the preferred monitor, then lets the plugin restore the saved position if it is still on a connected monitor, and saves on move (debounced). `overlayMonitor` in `settings.json` is the preferred monitor and only the Display picker changes it.
 - **Features own their settings (frontend):** `src/lib/settings/persistence.ts` only knows how to open the JS `settings.json` store. Domain modules own defaults and load/save (`appearance.ts`, `system.ts`, `onboarding.ts`, `monitors.ts`, `shortcuts.ts`). Import from the domain module — no barrel re-export of everything.
 - **Settings UI owns its state:** `settings-dialog.svelte` is category navigation only. Each pane (`appearance-settings`, `system-settings`, `shortcuts-settings`) loads and owns its own values; do not lift settings into `overlay/+page.svelte` or prop-drill through the dialog. `session.ts` prefetches snapshots when the dialog opens so panes can mount without painting defaults (anti-flicker); invalidate a section’s snapshot when its pane unmounts.
 - **Help dialog owns first-run state:** `help/help-dialog.svelte` is overlay-only (not auth). It owns open state, auto-opens when `onboardingCompleted` is missing/false, and marks completed on any close. Mount it from `overlay/+page.svelte` like Settings — do not grow the page with help content.
@@ -146,10 +151,10 @@ SvelteKit ignores non-`+` files in route directories, so route-only UI can live 
 - Frontend UI lives under `src/` (SvelteKit); native/backend logic lives under `src-tauri/`
 - New pages and layouts go in `src/routes/` — auth UI under `routes/auth/`, overlay under `routes/overlay/`
 - Route-only components colocate in that route directory; shared frontend code goes in `src/lib/` — auth helpers in `auth/`, settings helpers in `settings/` (by domain), cross-route components in `components/`, primitives in `components/ui/`
-- New Tauri commands go in a Rust module under `src-tauri/src/` (prefer splitting from `lib.rs`), register them in `lib.rs` `invoke_handler`, define ACL entries in `src-tauri/permissions/`, and allow them in the right file under `src-tauri/capabilities/`
+- New Tauri commands go in a Rust module under `src-tauri/src/` (prefer splitting from `lib.rs`). Register them in `lib.rs` `invoke_handler`, add them to `COMMANDS` in `src-tauri/build.rs`, add the generated `allow-<command>` to a set in `src-tauri/permissions/`, and grant that set in the right file under `src-tauri/capabilities/`
 - Do not put business logic in `src-tauri/src/main.rs` — modify `lib.rs` or modules instead
 - Propose new subdirectories when an existing one isn't a good fit — don't force unrelated code into the wrong place
-- Keep `settings_store.rs` as store access only; a feature's keys, defaults, and commands live with the feature (`shortcuts/`, `overlay/`, `game/`)
+- Keep `settings_store.rs` as store access only; a feature's keys, defaults, and commands live with the feature (`shortcuts/`, `overlay/`, `game/`, `autostart.rs`)
 - Keep `src/lib/settings/persistence.ts` as JS store access only; a frontend settings domain's defaults and load/save live in its own module (`appearance.ts`, `system.ts`, `onboarding.ts`, `monitors.ts`, `shortcuts.ts`)
 - Keep overlay settings state in the settings panes (and `session.ts` for dialog-open prefetch); do not accumulate settings `$state` / `bind:` props on `overlay/+page.svelte`
 - Keep overlay help/first-run UI in `routes/overlay/help/help-dialog.svelte` and its flag in `onboarding.ts`; do not grow `overlay/+page.svelte` with help content

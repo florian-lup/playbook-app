@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-detected-game"
+description = "Enables the get_detected_game command without any pre-configured scope."
+commands.allow = ["get_detected_game"]
+
+[[permission]]
+identifier = "deny-get-detected-game"
+description = "Denies the get_detected_game command without any pre-configured scope."
+commands.deny = ["get_detected_game"]

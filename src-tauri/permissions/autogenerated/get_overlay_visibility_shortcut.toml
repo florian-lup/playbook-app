@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-overlay-visibility-shortcut"
+description = "Enables the get_overlay_visibility_shortcut command without any pre-configured scope."
+commands.allow = ["get_overlay_visibility_shortcut"]
+
+[[permission]]
+identifier = "deny-get-overlay-visibility-shortcut"
+description = "Denies the get_overlay_visibility_shortcut command without any pre-configured scope."
+commands.deny = ["get_overlay_visibility_shortcut"]

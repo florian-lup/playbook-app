@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-enable-overlay-focus"
+description = "Enables the enable_overlay_focus command without any pre-configured scope."
+commands.allow = ["enable_overlay_focus"]
+
+[[permission]]
+identifier = "deny-enable-overlay-focus"
+description = "Denies the enable_overlay_focus command without any pre-configured scope."
+commands.deny = ["enable_overlay_focus"]
