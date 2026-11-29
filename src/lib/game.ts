@@ -4,10 +4,9 @@ export type DetectedGame = {
 	id: string;
 	name: string;
 	version: string | null;
-	platform: string;
 };
 
-/** Header label, e.g. `WoW Classic Era 1.15.9`. */
+/** Header label, e.g. `World of Warcraft 12.1.5`. */
 export function displayLabel(game: DetectedGame): string {
 	return game.version ? `${game.name} ${game.version}` : game.name;
 }

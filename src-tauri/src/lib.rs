@@ -8,7 +8,7 @@ mod window;
 mod window_label;
 
 use auth::{clear_session, get_session, has_stored_session, save_session};
-use game::get_detected_game;
+use game::{get_detected_game, get_game_detection, set_game_detection};
 use overlay::{
     enable_overlay_focus, get_always_on_top, get_launch_hidden, get_overlay_monitor, list_monitors,
     release_overlay_focus, set_always_on_top, set_launch_hidden, set_overlay_monitor, show_overlay,
@@ -25,7 +25,8 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .manage(shortcuts::RegisteredShortcuts::default())
         .manage(overlay::ClickThrough::default())
-        .manage(overlay::PrevForeground::default());
+        .manage(overlay::PrevForeground::default())
+        .manage(game::GameCatalogue::default());
 
     #[cfg(desktop)]
     {
@@ -46,6 +47,8 @@ pub fn run() {
             show_auth,
             show_overlay,
             get_detected_game,
+            get_game_detection,
+            set_game_detection,
             get_always_on_top,
             set_always_on_top,
             get_launch_hidden,

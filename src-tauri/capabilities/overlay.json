@@ -13,6 +13,8 @@
     "allow-enable-overlay-focus",
     "allow-release-overlay-focus",
     "allow-get-detected-game",
+    "allow-get-game-detection",
+    "allow-set-game-detection",
     "allow-get-always-on-top",
     "allow-set-always-on-top",
     "allow-get-launch-hidden",

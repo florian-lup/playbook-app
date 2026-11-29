@@ -42,4 +42,9 @@ mod tests {
         assert_eq!(shorten_patch("1.15.9.68808"), "1.15.9");
         assert_eq!(shorten_patch("Version 12.0.7.68453"), "12.0.7");
     }
+
+    #[test]
+    fn shortens_five_part_hearthstone_build() {
+        assert_eq!(shorten_patch("36.0.3.247416.246003"), "36.0.3");
+    }
 }

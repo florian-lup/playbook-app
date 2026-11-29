@@ -9,8 +9,9 @@ import {
 
 /**
  * Defaults for system settings.
- * `alwaysOnTop` / `launchHidden` are paint placeholders until Rust loaders
- * resolve — keep those in sync with `DEFAULT_*` in `overlay/prefs.rs`.
+ * `alwaysOnTop` / `launchHidden` / `gameDetection` are paint placeholders
+ * until Rust loaders resolve — keep those in sync with `DEFAULT_*` in
+ * `overlay/prefs.rs` and `game/prefs.rs`.
  * Native settings are read/written only via Rust commands (not the JS store).
  *
  * Model: missing store key → default; user change → persist override.
@@ -20,6 +21,7 @@ export const DEFAULT_SYSTEM = {
 	autoLaunch: true,
 	alwaysOnTop: true,
 	launchHidden: false,
+	gameDetection: true,
 };
 
 /** Last loaded/saved value — sync reads for chat cues without prop-drilling. */
@@ -129,4 +131,14 @@ export async function loadLaunchHidden(): Promise<boolean> {
 /** Persist via Rust — takes effect on the next cold launch of the overlay. */
 export async function setLaunchHidden(value: boolean): Promise<void> {
 	await setRustBool("set_launch_hidden", value);
+}
+
+/** Stored override, else Rust default. Falls back to the default on failure. */
+export async function loadGameDetection(): Promise<boolean> {
+	return loadRustBool("get_game_detection", DEFAULT_SYSTEM.gameDetection);
+}
+
+/** Persist via Rust — while off, Rust scans no processes and reports no game. */
+export async function setGameDetection(value: boolean): Promise<void> {
+	await setRustBool("set_game_detection", value);
 }

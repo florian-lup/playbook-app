@@ -2,3 +2,13 @@
 identifier = "allow-get-detected-game"
 description = "Allows reading the currently detected game from running processes"
 commands.allow = ["get_detected_game"]
+
+[[permission]]
+identifier = "allow-get-game-detection"
+description = "Allows reading the game-detection setting (stored override or default)"
+commands.allow = ["get_game_detection"]
+
+[[permission]]
+identifier = "allow-set-game-detection"
+description = "Allows persisting the game-detection setting"
+commands.allow = ["set_game_detection"]

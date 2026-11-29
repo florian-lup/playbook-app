@@ -18,6 +18,8 @@ This is a Tauri 2 app: a SvelteKit frontend at the repo root and a Rust backend 
 ├── components.json       # shadcn-svelte config
 ├── biome.json
 ├── static/               # Static assets copied as-is
+├── scripts/              # Maintenance scripts run with pnpm
+│   └── update-game-catalogue.mjs  # Rebuilds src-tauri/src/game/catalogue.json (`pnpm catalogue:update`)
 ├── src/                  # SvelteKit frontend
 │   ├── app.html
 │   ├── app.css
@@ -26,7 +28,7 @@ This is a Tauri 2 app: a SvelteKit frontend at the repo root and a Rust backend 
 │   │   ├── settings/     # Frontend settings (feature-split load/save helpers)
 │   │   │   ├── persistence.ts      # JS settings.json access only (getStore / load/save)
 │   │   │   ├── appearance.ts       # Mode, theme, overlay opacity
-│   │   │   ├── system.ts           # Sound, autostart, always-on-top, launch-hidden
+│   │   │   ├── system.ts           # Sound, autostart, always-on-top, launch-hidden, game detection
 │   │   │   ├── onboarding.ts       # First-run help dialog completed flag
 │   │   │   ├── monitors.ts         # Display picker invokes
 │   │   │   ├── shortcuts.ts        # Shortcut remaps + accelerator helpers
@@ -72,7 +74,7 @@ This is a Tauri 2 app: a SvelteKit frontend at the repo root and a Rust backend 
     │   └── overlay.json  # Overlay-only (settings, focus, game, shortcuts, …)
     ├── permissions/      # Custom command ACL definitions (.toml)
     │   ├── auth.toml
-    │   ├── game.toml
+    │   ├── game.toml     # Detected game + game-detection setting get/set
     │   ├── overlay.toml  # enable/release overlay focus
     │   ├── settings.toml # Prefs, shortcut getters, monitor list/get/set
     │   └── shortcuts.toml # Shortcut remap setters
@@ -99,15 +101,13 @@ This is a Tauri 2 app: a SvelteKit frontend at the repo root and a Rust backend 
         │   ├── prefs.rs      # always-on-top / launch-hidden (persist + apply)
         │   └── visibility.rs
         ├── game/         # Running-game detection
-        │   ├── mod.rs
-        │   ├── process.rs    # Enumerate processes; shared crash-helper filter
-        │   ├── version.rs    # PE FileVersion + patch shortening
-        │   └── platforms/
-        │       ├── mod.rs    # Compose helpers + run matchers
-        │       └── battlenet/ # Battle.net Agent product.db / aggregate
-        │           ├── mod.rs
-        │           ├── product_db.rs
-        │           └── aggregate.rs
+        │   ├── mod.rs        # DetectedGame + get_detected_game command
+        │   ├── catalogue.rs  # Game catalogue: load snapshot, match exe path → game
+        │   ├── catalogue.json # Bundled catalogue snapshot (generated; do not edit by hand)
+        │   ├── detect.rs     # Pick the active game among matched processes
+        │   ├── prefs.rs      # Game-detection on/off setting (persist + get/set commands)
+        │   ├── process.rs    # Enumerate processes; per-process command line
+        │   └── version.rs    # PE FileVersion + patch shortening
         └── auth/         # Session keychain only
             ├── mod.rs
             └── keychain.rs
@@ -121,13 +121,13 @@ This is a Tauri 2 app: a SvelteKit frontend at the repo root and a Rust backend 
 - `icons/` is the default output of `tauri icon` and is referenced from `tauri.conf.json` → `bundle` → `icon`.
 - `build.rs` runs `tauri_build::build()` for Tauri’s build system.
 - Put Rust app logic in `src-tauri/src/lib.rs` and modules split from it. Keep `main.rs` as the thin desktop entry that calls `playbook_app_lib::run()` — that name matches `[lib.name]` in `Cargo.toml`.
-- **Features own their settings (Rust):** `settings_store.rs` only provides generic typed access to the `settings.json` store (`read_value` / `save_value` plus bool convenience wrappers). Each feature owns its keys, defaults, and get/set commands (`shortcuts/`, `overlay/prefs.rs`, `overlay/placement.rs`) — persist and apply live together beside the feature.
+- **Features own their settings (Rust):** `settings_store.rs` only provides generic typed access to the `settings.json` store (`read_value` / `save_value` plus bool convenience wrappers). Each feature owns its keys, defaults, and get/set commands (`shortcuts/`, `overlay/prefs.rs`, `overlay/placement.rs`, `game/prefs.rs`) — persist and apply live together beside the feature.
 - **Features own their settings (frontend):** `src/lib/settings/persistence.ts` only knows how to open the JS `settings.json` store. Domain modules own defaults and load/save (`appearance.ts`, `system.ts`, `onboarding.ts`, `monitors.ts`, `shortcuts.ts`). Import from the domain module — no barrel re-export of everything.
 - **Settings UI owns its state:** `settings-dialog.svelte` is category navigation only. Each pane (`appearance-settings`, `system-settings`, `shortcuts-settings`) loads and owns its own values; do not lift settings into `overlay/+page.svelte` or prop-drill through the dialog. `session.ts` prefetches snapshots when the dialog opens so panes can mount without painting defaults (anti-flicker); invalidate a section’s snapshot when its pane unmounts.
 - **Help dialog owns first-run state:** `help/help-dialog.svelte` is overlay-only (not auth). It owns open state, auto-opens when `onboardingCompleted` is missing/false, and marks completed on any close. Mount it from `overlay/+page.svelte` like Settings — do not grow the page with help content.
 - **Window dependencies flow one way:** `window.rs` is label-agnostic plumbing (build from config, show, switch). `overlay/create.rs` wraps it with overlay behavior (no focus steal, prefs, placement). `overlay` may depend on `window`, never the reverse.
-- **Mutable runtime state is Tauri managed state** (`.manage(...)` in `lib.rs`, `app.state::<T>()` at use sites): registered shortcuts, click-through flag, previous-foreground HWND. Do not add `static Mutex` globals.
-- **Game platforms:** `game/process.rs` enumerates processes and filters generic crash helpers. Each platform under `game/platforms/<name>/` owns its launcher/agent `is_helper` and `detect`; `platforms/mod.rs` unions helpers and chains matchers.
+- **Mutable runtime state is Tauri managed state** (`.manage(...)` in `lib.rs`, `app.state::<T>()` at use sites): registered shortcuts, click-through flag, previous-foreground HWND, game catalogue. Do not add `static Mutex` globals.
+- **Game detection is catalogue-driven:** `game/catalogue.rs` maps a running exe path to a game using `catalogue.json` (Windows games with a known executable; longest path suffix wins, optional command-line arguments). `game/detect.rs` picks the active game (foreground first, then newest) and adds the version only for games flagged `versionFromExe`. There is no per-launcher code: to change what is detected, change the catalogue data (`scripts/update-game-catalogue.mjs`), not the matcher. The snapshot is bundled for now and is meant to be served by the backend later. The user can turn detection off (`game/prefs.rs`, on by default): `get_detected_game` checks the setting itself and scans nothing while it is off, so the UI only needs to render what the command returns.
 - Frontend aliases (from `components.json`): `$lib`, `$lib/components`, `$lib/components/ui`, `$lib/hooks`, `$lib/utils`.
 
 ## Component placement

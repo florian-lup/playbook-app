@@ -23,6 +23,7 @@ import {
 import {
 	loadAlwaysOnTop,
 	loadAutoLaunch,
+	loadGameDetection,
 	loadLaunchHidden,
 	loadSoundEffects,
 } from "$lib/settings/system";
@@ -38,6 +39,7 @@ export type SystemSnapshot = {
 	alwaysOnTop: boolean;
 	launchHidden: boolean;
 	autoLaunch: boolean;
+	gameDetection: boolean;
 	monitors: MonitorInfo[];
 	overlayMonitor: string;
 };
@@ -67,6 +69,7 @@ async function loadSystemSnapshot(): Promise<SystemSnapshot> {
 		alwaysOnTop,
 		launchHidden,
 		autoLaunch,
+		gameDetection,
 		monitors,
 		selectedMonitor,
 	] = await Promise.all([
@@ -74,6 +77,7 @@ async function loadSystemSnapshot(): Promise<SystemSnapshot> {
 		loadAlwaysOnTop(),
 		loadLaunchHidden(),
 		loadAutoLaunch(),
+		loadGameDetection(),
 		listMonitors().catch(() => [] as MonitorInfo[]),
 		loadOverlayMonitor().catch(() => null),
 	]);
@@ -82,6 +86,7 @@ async function loadSystemSnapshot(): Promise<SystemSnapshot> {
 		alwaysOnTop,
 		launchHidden,
 		autoLaunch,
+		gameDetection,
 		monitors,
 		overlayMonitor: selectedMonitor ?? "",
 	};

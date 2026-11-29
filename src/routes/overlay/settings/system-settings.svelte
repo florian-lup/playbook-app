@@ -19,6 +19,7 @@
 		saveSoundEffects,
 		setAlwaysOnTop,
 		setAutoLaunch,
+		setGameDetection,
 		setLaunchHidden,
 	} from "$lib/settings/system";
 	import { cn } from "$lib/utils.js";
@@ -28,6 +29,7 @@
 	let alwaysOnTop = $state(false);
 	let launchHidden = $state(false);
 	let autoLaunch = $state(false);
+	let gameDetection = $state(false);
 	let monitors = $state<MonitorInfo[]>([]);
 	let overlayMonitor = $state("");
 
@@ -35,6 +37,7 @@
 	let alwaysOnTopPending = $state(false);
 	let launchHiddenPending = $state(false);
 	let autoLaunchPending = $state(false);
+	let gameDetectionPending = $state(false);
 	let displayPending = $state(false);
 	let displayOpen = $state(false);
 
@@ -47,6 +50,7 @@
 			alwaysOnTop = snapshot.alwaysOnTop;
 			launchHidden = snapshot.launchHidden;
 			autoLaunch = snapshot.autoLaunch;
+			gameDetection = snapshot.gameDetection;
 			monitors = snapshot.monitors;
 			overlayMonitor = snapshot.overlayMonitor;
 			ready = true;
@@ -119,6 +123,21 @@
 				autoLaunchPending = pending;
 			},
 			save: setAutoLaunch,
+		});
+	}
+
+	function handleGameDetectionChange(checked: boolean) {
+		return applyOptimisticToggle({
+			checked,
+			get: () => gameDetection,
+			set: (value) => {
+				gameDetection = value;
+			},
+			isPending: () => gameDetectionPending,
+			setPending: (pending) => {
+				gameDetectionPending = pending;
+			},
+			save: setGameDetection,
 		});
 	}
 
@@ -239,6 +258,18 @@
 				id="auto-launch"
 				checked={autoLaunch}
 				onCheckedChange={handleAutoLaunchChange}
+			/>
+		</Field.Field>
+
+		<Field.Field orientation="horizontal">
+			<Field.Content>
+				<Field.Label for="game-detection">Game detection</Field.Label>
+				<Field.Description>Identify the game you're playing</Field.Description>
+			</Field.Content>
+			<Switch
+				id="game-detection"
+				checked={gameDetection}
+				onCheckedChange={handleGameDetectionChange}
 			/>
 		</Field.Field>
 	</Field.Group>

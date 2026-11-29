@@ -1,21 +1,20 @@
 use std::path::PathBuf;
 
-use sysinfo::{ProcessesToUpdate, System, UpdateKind};
+use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 
-/// Snapshot of a running process used by platform matchers.
+/// Snapshot of a running process matched against the game catalogue.
 #[derive(Debug, Clone)]
 pub(crate) struct RunningProcess {
     pub(crate) pid: u32,
     /// Process start time, seconds since the Unix epoch.
     pub(crate) start_time: u64,
-    pub(crate) name: String,
     pub(crate) path: PathBuf,
 }
 
 /// Enumerate processes with executable paths (single pass).
 pub(crate) fn list_processes() -> Vec<RunningProcess> {
     let mut system = System::new();
-    let refresh = sysinfo::ProcessRefreshKind::nothing().with_exe(UpdateKind::OnlyIfNotSet);
+    let refresh = ProcessRefreshKind::nothing().with_exe(UpdateKind::OnlyIfNotSet);
 
     system.refresh_processes_specifics(ProcessesToUpdate::All, true, refresh);
 
@@ -27,17 +26,32 @@ pub(crate) fn list_processes() -> Vec<RunningProcess> {
             Some(RunningProcess {
                 pid: proc_.pid().as_u32(),
                 start_time: proc_.start_time(),
-                name: proc_.name().to_string_lossy().into_owned(),
                 path,
             })
         })
         .collect()
 }
 
-/// Cross-platform crash reporters / dump helpers (often live inside the game install).
-pub(crate) fn is_crash_helper(proc: &RunningProcess) -> bool {
-    let name = proc.name.to_ascii_lowercase();
-    let name = name.trim_end_matches(".exe");
+/// Command line of one process, arguments joined by spaces.
+///
+/// Reading it is costlier than the exe path, so it is fetched per process and
+/// only for executables the catalogue tells apart by arguments.
+pub(crate) fn command_line(pid: u32) -> Option<String> {
+    let pid = Pid::from_u32(pid);
+    let mut system = System::new();
+    let refresh = ProcessRefreshKind::nothing().with_cmd(UpdateKind::Always);
 
-    name == "crashpad_handler" || name.contains("crashhandler") || name.contains("crashreporter")
+    system.refresh_processes_specifics(ProcessesToUpdate::Some(&[pid]), true, refresh);
+
+    let arguments = system.process(pid)?.cmd();
+    if arguments.is_empty() {
+        return None;
+    }
+    Some(
+        arguments
+            .iter()
+            .map(|argument| argument.to_string_lossy())
+            .collect::<Vec<_>>()
+            .join(" "),
+    )
 }

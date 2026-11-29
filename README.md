@@ -1,13 +1,13 @@
 # Playbook
 
-Playbook is a Windows desktop overlay for in-game coaching. After sign-in it sits above the game as a frameless, always-on-top window: click-through by default, interactive when you need it, with chat and detection of the running Battle.net title.
+Playbook is a Windows desktop overlay for in-game coaching. After sign-in it sits above the game as a frameless, always-on-top window: click-through by default, interactive when you need it, with chat and detection of the running game.
 
 ## Features
 
 - **Sign-in.** Email one-time code through Supabase. The session is stored in the Windows credential store. A saved session opens the overlay directly; otherwise the app shows the auth window.
 - **Overlay.** Transparent, borderless window. Clicks pass through to the game until interactive mode is on. Drag the header grip to move it, and pick which display it lives on.
 - **Chat.** Ask from the overlay input or start a new conversation. Assistant replies are stubbed until the coach is connected.
-- **Game detection.** Matches a running process to an installed Battle.net product and shows the title and patch when available.
+- **Game detection.** Matches running processes against a bundled catalogue of Windows game executables and shows the title, plus the patch for games whose exe carries it. On by default; can be turned off in Settings.
 - **Shortcuts.** Global hotkeys for show/hide, interactive mode, and new chat. Defaults are Ctrl+Space, Shift+Space, and Ctrl+Shift+N. Each can be remapped in Settings.
 - **System.** Tray icon, single instance, launch at startup, start hidden, always on top, sound, and appearance (mode, theme, overlay opacity).
 
@@ -58,6 +58,7 @@ pnpm dev
 | `pnpm format` | Biome format |
 | `pnpm clippy` | Rust clippy (`-D warnings`) |
 | `pnpm fmt:rust` | Rustfmt |
+| `pnpm catalogue:update` | Rebuild the bundled game catalogue |
 
 This repo uses pnpm. Do not use npm or yarn.
 
@@ -80,7 +81,7 @@ src/                  SvelteKit UI
 src-tauri/            Rust / Tauri
   src/auth/           Session keychain
   src/overlay/        Window, focus, click-through, placement
-  src/game/           Process detection (Battle.net)
+  src/game/           Game detection (process scan + game catalogue)
   src/shortcuts/      Global shortcut registration
   capabilities/       Per-window permissions
 ```
