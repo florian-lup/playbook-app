@@ -241,8 +241,13 @@
 									<span class="w-full truncate text-sm font-medium">
 										{conversation.title}
 									</span>
-									<span class="text-muted-foreground/60 text-xs font-normal">
+									<span
+										class="text-muted-foreground/60 w-full truncate text-xs font-normal"
+									>
 										{formatTime(conversation.updatedAt)}
+										{#if conversation.gameName}
+											· {conversation.gameName}
+										{/if}
 									</span>
 								</button>
 								<!-- One button for both states, so keyboard focus survives arming it. -->

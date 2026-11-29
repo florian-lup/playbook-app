@@ -1,3 +1,4 @@
+import type { DetectedGame } from "$lib/game";
 import { supabase } from "$lib/supabase";
 
 /** How many conversations each history page loads. */
@@ -45,6 +46,8 @@ export type ConversationSummary = {
 	id: string;
 	title: string;
 	updatedAt: string;
+	/** Game that was running when the chat started, if one was detected. */
+	gameName: string | null;
 };
 
 export type ConversationCursor = {
@@ -82,6 +85,7 @@ type ConversationRow = {
 	id: string;
 	title: string | null;
 	updated_at: string;
+	game_name: string | null;
 };
 
 type MessageRow = {
@@ -136,7 +140,7 @@ export async function listConversations(
 ): Promise<ConversationPage> {
 	let query = supabase
 		.from("conversations")
-		.select("id, title, updated_at")
+		.select("id, title, updated_at, game_name")
 		.order("updated_at", { ascending: false })
 		.order("id", { ascending: false })
 		.limit(HISTORY_PAGE_SIZE + 1);
@@ -152,6 +156,7 @@ export async function listConversations(
 		id: row.id,
 		title: row.title?.trim() || "Untitled chat",
 		updatedAt: row.updated_at,
+		gameName: row.game_name?.trim() || null,
 	}));
 	const hasMore = rows.length > HISTORY_PAGE_SIZE;
 	const conversations = hasMore ? rows.slice(0, HISTORY_PAGE_SIZE) : rows;
@@ -214,17 +219,24 @@ export async function listMessages(
  * Creates a conversation together with its first user message, in one
  * request and one transaction, so a chat is never stored without a message.
  * Safe to repeat with the same ids: a second call changes nothing.
+ *
+ * `game` is the game running when the chat started. It is stored with the
+ * conversation (id, name, version) and cannot be changed afterwards.
  */
 export async function startConversation(input: {
 	id: string;
 	title: string;
 	message: StoredMessage;
+	game: DetectedGame | null;
 }): Promise<void> {
 	const { error } = await supabase.rpc("start_conversation", {
 		p_id: input.id,
 		p_title: input.title,
 		p_message_id: input.message.id,
 		p_content: input.message.content,
+		p_game_id: input.game?.id ?? null,
+		p_game_name: input.game?.name ?? null,
+		p_game_version: input.game?.version ?? null,
 	});
 	if (error) throw error;
 }

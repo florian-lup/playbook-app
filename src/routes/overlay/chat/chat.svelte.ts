@@ -1,4 +1,5 @@
 import { SvelteSet } from "svelte/reactivity";
+import { type DetectedGame, getDetectedGame } from "$lib/game";
 import { getSoundEffects } from "$lib/settings/system";
 import {
 	type ConversationCursor,
@@ -29,6 +30,9 @@ const TRANSCRIPT_CACHE_SIZE = 5;
 
 /** How long quitting waits for queued saves before giving up. */
 const FLUSH_TIMEOUT_MS = 2000;
+
+/** How long a new chat waits to learn the running game before saving without one. */
+const GAME_DETECTION_TIMEOUT_MS = 1500;
 
 /** A transcript kept in memory after the user left it, so reopening is instant. */
 type KeptTranscript = {
@@ -101,6 +105,12 @@ export class Chat {
 
 	/** Conversations created locally that no fetch has returned yet. */
 	#pendingHistoryIds = new Set<string>();
+
+	/**
+	 * The game running when a chat was started, for chats not saved yet.
+	 * Read once, at the first send, so a retry stores the same game.
+	 */
+	#startGames = new Map<string, Promise<DetectedGame | null>>();
 
 	/** Rows the server has accepted, or that a fetch has returned. */
 	#persistedIds = new Set<string>();
@@ -356,9 +366,11 @@ export class Chat {
 					id: conversationId,
 					title: conversationTitle(text),
 					updatedAt: new Date().toISOString(),
+					gameName: null,
 				},
 				...this.conversations,
 			];
+			this.#detectStartGame(conversationId);
 		} else {
 			this.#touchConversation(conversationId);
 		}
@@ -508,9 +520,18 @@ export class Chat {
 				} else {
 					// Only a user message can be first: replies follow a saved one.
 					const title = conversationTitle(message.content);
+					const game = (await this.#startGames.get(conversationId)) ?? null;
+					// The chat can be deleted while the game is being read.
+					if (this.#removedIds.has(conversationId)) return;
 					this.#attemptedIds.add(conversationId);
-					await startConversation({ id: conversationId, title, message });
+					await startConversation({
+						id: conversationId,
+						title,
+						message,
+						game,
+					});
 					this.#persistedIds.add(conversationId);
+					this.#startGames.delete(conversationId);
 					this.#retitle(conversationId, title);
 				}
 			} catch (error) {
@@ -608,6 +629,29 @@ export class Chat {
 		this.#queue(conversationId, assistant);
 	}
 
+	/**
+	 * Reads the running game for a chat that is being started, and shows it
+	 * on the chat's history row. Best effort: no game, detection switched
+	 * off, or a failed or slow read all mean the chat is saved without one.
+	 */
+	#detectStartGame(conversationId: string): void {
+		// Saving waits for this, so it must settle whatever the scan does.
+		const detection = Promise.race([
+			getDetectedGame().catch(() => null),
+			new Promise<null>((resolve) => {
+				setTimeout(() => resolve(null), GAME_DETECTION_TIMEOUT_MS);
+			}),
+		]);
+		this.#startGames.set(conversationId, detection);
+		void detection.then((game) => {
+			if (!game || this.#removedIds.has(conversationId)) return;
+			const conversation = this.conversations.find(
+				(item) => item.id === conversationId,
+			);
+			if (conversation) conversation.gameName = game.name;
+		});
+	}
+
 	/** Keeps the open transcript in memory before the view moves on. */
 	#leaveView(): void {
 		const id = this.conversationId;
@@ -643,6 +687,7 @@ export class Chat {
 		this.#outbox.delete(id);
 		this.#unseenMessages.delete(id);
 		this.#pendingHistoryIds.delete(id);
+		this.#startGames.delete(id);
 		this.#transcripts.delete(id);
 	}
 
