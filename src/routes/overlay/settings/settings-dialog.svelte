@@ -29,7 +29,7 @@
 		{
 			id: "appearance",
 			label: "Appearance",
-			description: "Themes, mode, and opacity",
+			description: "Themes, mode, opacity, and bubbles",
 			icon: PaletteIcon,
 		},
 		{

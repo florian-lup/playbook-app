@@ -19,6 +19,8 @@ export const DEFAULT_APPEARANCE = {
 	mode: "dark" as Mode,
 	theme: "neutral" as Theme,
 	overlayOpacity: 50,
+	/** Message bubbles stay solid until the user opts in. */
+	transparentChatBubbles: false,
 };
 
 function clampOverlayOpacity(value: number): number {
@@ -85,4 +87,23 @@ export async function loadOverlayOpacity(): Promise<number> {
 
 export async function saveOverlayOpacity(value: number): Promise<void> {
 	await saveStoreValue("overlayOpacity", clampOverlayOpacity(value));
+}
+
+/** Toggle `data-transparent-bubbles` on `<html>` (see `.chat-bubble-*` in `app.css`). */
+export function applyTransparentChatBubbles(value: boolean): void {
+	document.documentElement.toggleAttribute("data-transparent-bubbles", value);
+}
+
+export async function loadTransparentChatBubbles(): Promise<boolean> {
+	return loadStoreValue(
+		"transparentChatBubbles",
+		DEFAULT_APPEARANCE.transparentChatBubbles,
+		(value) => (typeof value === "boolean" ? value : null),
+	);
+}
+
+export async function saveTransparentChatBubbles(
+	value: boolean,
+): Promise<void> {
+	await saveStoreValue("transparentChatBubbles", value);
 }

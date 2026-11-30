@@ -7,6 +7,7 @@ import {
 	loadMode,
 	loadOverlayOpacity,
 	loadTheme,
+	loadTransparentChatBubbles,
 	type Mode,
 	type Theme,
 } from "$lib/settings/appearance";
@@ -32,6 +33,7 @@ export type AppearanceSnapshot = {
 	mode: Mode;
 	theme: Theme;
 	overlayOpacity: number;
+	transparentChatBubbles: boolean;
 };
 
 export type SystemSnapshot = {
@@ -55,12 +57,14 @@ let systemPromise: Promise<SystemSnapshot> | null = null;
 let shortcutsPromise: Promise<ShortcutsSnapshot> | null = null;
 
 async function loadAppearanceSnapshot(): Promise<AppearanceSnapshot> {
-	const [mode, theme, overlayOpacity] = await Promise.all([
-		loadMode(),
-		loadTheme(),
-		loadOverlayOpacity(),
-	]);
-	return { mode, theme, overlayOpacity };
+	const [mode, theme, overlayOpacity, transparentChatBubbles] =
+		await Promise.all([
+			loadMode(),
+			loadTheme(),
+			loadOverlayOpacity(),
+			loadTransparentChatBubbles(),
+		]);
+	return { mode, theme, overlayOpacity, transparentChatBubbles };
 }
 
 async function loadSystemSnapshot(): Promise<SystemSnapshot> {

@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "overlay",
-  "description": "Overlay-only: JS settings store, overlay focus and settings, game detection, shortcut remap, auto launch, app exit/relaunch",
+  "description": "Overlay-only: JS settings store, overlay focus and settings, game detection, shortcut remap, auto launch, app exit/relaunch, chat links in the default browser",
   "windows": [
     "overlay"
   ],
@@ -14,6 +14,8 @@
     "overlay-settings",
     "game-detection",
     "shortcut-settings",
-    "auto-launch"
+    "auto-launch",
+    "opener:allow-open-url",
+    "opener:allow-default-urls"
   ]
 }

@@ -6,9 +6,11 @@
 		applyMode,
 		applyOverlayOpacity,
 		applyTheme,
+		applyTransparentChatBubbles,
 		loadMode,
 		loadOverlayOpacity,
 		loadTheme,
+		loadTransparentChatBubbles,
 	} from "$lib/settings/appearance";
 	import "../app.css";
 
@@ -23,14 +25,17 @@
 		if (getCurrentWebviewWindow().label !== "overlay") return;
 
 		void (async () => {
-			const [mode, theme, overlayOpacity] = await Promise.all([
-				loadMode(),
-				loadTheme(),
-				loadOverlayOpacity(),
-			]);
+			const [mode, theme, overlayOpacity, transparentChatBubbles] =
+				await Promise.all([
+					loadMode(),
+					loadTheme(),
+					loadOverlayOpacity(),
+					loadTransparentChatBubbles(),
+				]);
 			applyMode(mode);
 			applyTheme(theme);
 			applyOverlayOpacity(overlayOpacity);
+			applyTransparentChatBubbles(transparentChatBubbles);
 		})();
 	});
 </script>

@@ -3,6 +3,9 @@
 @import "shadcn-svelte/tailwind.css";
 @import "@fontsource-variable/inter";
 
+/* Markdown theme classes live in the library, which Tailwind does not scan. */
+@source "../node_modules/svelte-streamdown/dist";
+
 @custom-variant dark (&:is(.dark *));
 
 .chat-scrollbar {
@@ -17,6 +20,23 @@
 	background-color: color-mix(
 		in oklch,
 		var(--background) calc(var(--overlay-opacity, 50) * 1%),
+		transparent
+	);
+}
+
+/* Message bubbles use that same opacity when the appearance option is on. */
+:root[data-transparent-bubbles] .chat-bubble-user {
+	background-color: color-mix(
+		in oklch,
+		var(--primary) calc(var(--overlay-opacity, 50) * 1%),
+		transparent
+	);
+}
+
+:root[data-transparent-bubbles] .chat-bubble-assistant {
+	background-color: color-mix(
+		in oklch,
+		var(--muted) calc(var(--overlay-opacity, 50) * 1%),
 		transparent
 	);
 }

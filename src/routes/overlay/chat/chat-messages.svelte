@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { Button } from "$lib/components/ui/button/index.js";
 	import type { ChatMessage } from "./chat.svelte";
+	import ChatMarkdown from "./chat-markdown.svelte";
 
 	let {
 		messages = [],
 		failedIds,
+		streamingId = null,
 		hasEarlier = false,
 		loadingEarlier = false,
 		onloadearlier,
@@ -14,6 +16,8 @@
 		messages?: ChatMessage[];
 		/** Messages that could not be saved and wait for Retry or Discard. */
 		failedIds?: ReadonlySet<string>;
+		/** Assistant message that is still receiving tokens. */
+		streamingId?: string | null;
 		hasEarlier?: boolean;
 		loadingEarlier?: boolean;
 		onloadearlier?: () => void;
@@ -41,21 +45,29 @@
 		{#each messages as message (message.id)}
 			{@const failed = failedIds?.has(message.id) ?? false}
 			{@const mine = message.role === "user"}
+			{@const streaming = !mine && message.id === streamingId}
 			<li
 				class={[
-					"flex max-w-[90%] min-w-0 flex-col gap-1",
-					mine ? "items-end self-end" : "items-start self-start",
+					"flex min-w-0 flex-col gap-1",
+					mine ? "max-w-[90%] items-end self-end" : "w-full",
 				]}
 			>
-				<p
+				<div
 					class={[
-						"max-w-full rounded-2xl px-3 py-2 break-words whitespace-pre-wrap",
+						"min-w-0 rounded-2xl px-3 py-2 break-words",
 						mine
-							? "bg-primary text-primary-foreground"
-							: "bg-muted text-foreground",
+							? "chat-bubble-user max-w-full bg-primary text-primary-foreground"
+							: "chat-bubble-assistant w-full bg-muted text-foreground",
 						failed && "opacity-60",
 					]}
-				>{message.content}</p>
+					aria-busy={streaming || undefined}
+				>
+					{#if mine}
+						<p class="whitespace-pre-wrap">{message.content}</p>
+					{:else}
+						<ChatMarkdown content={message.content} {streaming} />
+					{/if}
+				</div>
 				{#if failed}
 					<div class="flex items-center gap-1 text-xs">
 						<span class="text-destructive" role="status">

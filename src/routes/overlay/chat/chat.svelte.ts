@@ -52,6 +52,9 @@ type ReplyPlan = {
  * Messages are stored in Supabase (`conversations` / `messages`).
  * Stub assistant replies live here until the real coach is wired up —
  * keep coach I/O in this class rather than growing `overlay/+page.svelte`.
+ * Assistant text is Markdown. While `streamingMessageId` points at a
+ * message, append to that message's `content` and clear the id when the
+ * reply is finished so the transcript can close unfinished Markdown.
  *
  * This app is the only writer of a user's chats, so what is in memory is
  * never out of date and nothing is fetched twice.
@@ -80,6 +83,12 @@ export class Chat {
 	draft = $state("");
 	/** Messages whose save failed. They wait for Retry or Discard. */
 	readonly failedIds = new SvelteSet<string>();
+	/**
+	 * Assistant message still receiving tokens.
+	 * Set this to that message's id while appending to its `content`, then
+	 * clear it when the reply is finished.
+	 */
+	streamingMessageId = $state<string | null>(null);
 	/** True while a selected conversation's messages are loading. */
 	messagesLoading = $state(false);
 	/** True while an earlier page of the open chat's messages is loading. */

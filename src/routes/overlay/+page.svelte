@@ -183,6 +183,7 @@
 				<ChatMessages
 					messages={chat.messages}
 					failedIds={chat.failedIds}
+					streamingId={chat.streamingMessageId}
 					hasEarlier={chat.hasEarlierMessages}
 					loadingEarlier={chat.messagesLoadingEarlier}
 					onloadearlier={chat.loadEarlierMessages}

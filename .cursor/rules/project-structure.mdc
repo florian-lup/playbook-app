@@ -27,7 +27,7 @@ This is a Tauri 2 app: a SvelteKit frontend at the repo root and a Rust backend 
 │   │   ├── auth/         # Session, storage, window helpers, auth errors
 │   │   ├── settings/     # Frontend settings (feature-split load/save helpers)
 │   │   │   ├── persistence.ts      # JS settings.json access only (getStore / load/save)
-│   │   │   ├── appearance.ts       # Mode, theme, overlay opacity
+│   │   │   ├── appearance.ts       # Mode, theme, overlay opacity, transparent chat bubbles
 │   │   │   ├── system.ts           # Sound, autostart, always-on-top, launch-hidden, game detection
 │   │   │   ├── onboarding.ts       # First-run help dialog completed flag
 │   │   │   ├── monitors.ts         # Display picker invokes
@@ -53,6 +53,7 @@ This is a Tauri 2 app: a SvelteKit frontend at the repo root and a Rust backend 
 │           │   ├── persistence.ts              # Supabase conversations + messages
 │           │   ├── chat-history.svelte         # History dialog
 │           │   ├── chat-input.svelte
+│           │   ├── chat-markdown.svelte        # Assistant Markdown (streaming-safe)
 │           │   ├── chat-messages.svelte
 │           │   └── speech-recognition.ts
 │           ├── settings/ # Overlay settings UI (dialog + panes own their state)

@@ -11,12 +11,15 @@
 		applyMode,
 		applyOverlayOpacity,
 		applyTheme,
+		applyTransparentChatBubbles,
 		saveMode,
 		saveOverlayOpacity,
 		saveTheme,
+		saveTransparentChatBubbles,
 		type Mode,
 		type Theme,
 	} from "$lib/settings/appearance";
+	import { applyOptimisticToggle } from "$lib/settings/optimistic-toggle";
 	import {
 		getAppearanceSnapshot,
 		invalidateAppearanceSnapshot,
@@ -28,8 +31,10 @@
 	/** Last theme actually applied. Clicking it again clears the group; this puts it back. */
 	let appliedTheme = $state<Theme>("neutral");
 	let overlayOpacity = $state(50);
+	let transparentChatBubbles = $state(false);
 	let modePending = $state(false);
 	let themePending = $state(false);
+	let bubblesPending = $state(false);
 	let opacityError = $state<string | null>(null);
 
 	onMount(() => {
@@ -41,6 +46,7 @@
 			theme = snapshot.theme;
 			appliedTheme = snapshot.theme;
 			overlayOpacity = snapshot.overlayOpacity;
+			transparentChatBubbles = snapshot.transparentChatBubbles;
 			ready = true;
 		})();
 		return () => {
@@ -113,6 +119,22 @@
 			},
 		);
 	}
+
+	function handleTransparentBubblesChange(checked: boolean) {
+		return applyOptimisticToggle({
+			checked,
+			get: () => transparentChatBubbles,
+			set: (value) => {
+				transparentChatBubbles = value;
+				applyTransparentChatBubbles(value);
+			},
+			isPending: () => bubblesPending,
+			setPending: (pending) => {
+				bubblesPending = pending;
+			},
+			save: saveTransparentChatBubbles,
+		});
+	}
 </script>
 
 {#if ready}
@@ -134,6 +156,20 @@
 			{#if opacityError}
 				<Field.FieldError>{opacityError}</Field.FieldError>
 			{/if}
+		</Field.Field>
+
+		<Field.Field orientation="horizontal">
+			<Field.Content>
+				<Field.Label for="transparent-chat-bubbles">
+					Transparent chat bubbles
+				</Field.Label>
+				<Field.Description>Use the overlay opacity on message bubbles</Field.Description>
+			</Field.Content>
+			<Switch
+				id="transparent-chat-bubbles"
+				checked={transparentChatBubbles}
+				onCheckedChange={handleTransparentBubblesChange}
+			/>
 		</Field.Field>
 
 		<Field.Field orientation="horizontal">
