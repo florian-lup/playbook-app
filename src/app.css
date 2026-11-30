@@ -24,21 +24,15 @@
 	);
 }
 
-/* Message bubbles use that same opacity when the appearance option is on. */
-:root[data-transparent-bubbles] .chat-bubble-user {
-	background-color: color-mix(
-		in oklch,
-		var(--primary) calc(var(--overlay-opacity, 50) * 1%),
-		transparent
-	);
+/* Bubbles drop their fill so the overlay background is the only layer. */
+:root[data-transparent-bubbles] .chat-bubble-user,
+:root[data-transparent-bubbles] .chat-bubble-assistant {
+	background-color: transparent;
 }
 
-:root[data-transparent-bubbles] .chat-bubble-assistant {
-	background-color: color-mix(
-		in oklch,
-		var(--muted) calc(var(--overlay-opacity, 50) * 1%),
-		transparent
-	);
+/* User text is meant for a solid primary fill. On a clear bubble it follows the overlay. */
+:root[data-transparent-bubbles] .chat-bubble-user {
+	color: var(--foreground);
 }
 
 /* ── Neutral (default) ───────────────────────────────────────────── */

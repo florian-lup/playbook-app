@@ -163,7 +163,7 @@
 				<Field.Label for="transparent-chat-bubbles">
 					Transparent chat bubbles
 				</Field.Label>
-				<Field.Description>Use the overlay opacity on message bubbles</Field.Description>
+				<Field.Description>Show only the overlay behind messages</Field.Description>
 			</Field.Content>
 			<Switch
 				id="transparent-chat-bubbles"

@@ -46,7 +46,7 @@
 		send();
 	}}
 >
-	<InputGroup.Root>
+	<InputGroup.Root class="items-end">
 		<InputGroup.Textarea
 			{placeholder}
 			aria-label="Message"
@@ -57,7 +57,7 @@
 			bind:value
 			onkeydown={handleKeydown}
 		/>
-		<InputGroup.Addon align="block-end" class="cursor-default justify-end">
+		<InputGroup.Addon align="inline-end" class="cursor-default">
 			<InputGroup.Button
 				type="submit"
 				variant="default"
