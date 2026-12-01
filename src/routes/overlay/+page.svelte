@@ -194,14 +194,29 @@
 
 			<!-- Outside the scrolling transcript, so it is always in view. -->
 			{#if chat.error}
-				<p class="shrink-0 px-3 pt-1 text-destructive" role="alert">
-					{chat.error}
-				</p>
+				<div
+					class="flex shrink-0 items-center justify-between gap-2 px-3 pt-1"
+					role="alert"
+				>
+					<p class="min-w-0 text-destructive">{chat.error}</p>
+					{#if chat.canRetrySearch}
+						<Button
+							type="button"
+							variant="ghost"
+							size="xs"
+							class="shrink-0 rounded-md"
+							onclick={() => chat.retry()}
+						>
+							Retry
+						</Button>
+					{/if}
+				</div>
 			{/if}
 			<div class="shrink-0 px-3 pt-1">
 				<ChatInput
 					bind:value={chat.draft}
 					hasMessages={chat.hasMessages}
+					busy={chat.replying}
 					onsend={chat.send}
 				/>
 			</div>

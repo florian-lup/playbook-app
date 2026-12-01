@@ -13,6 +13,8 @@
 	scrollbar-color: color-mix(in oklch, var(--muted-foreground) 40%, transparent)
 		transparent;
 	scrollbar-gutter: stable;
+	/* Growing a reply must not keep the previous question anchored in view. */
+	overflow-anchor: none;
 }
 
 /* Overlay chrome fill — alpha from --overlay-opacity (percent, default 50). */

@@ -5,6 +5,7 @@
 	import type { Snippet } from "svelte";
 	import { Streamdown } from "svelte-streamdown";
 	import { Button } from "$lib/components/ui/button/index.js";
+	import { Spinner } from "$lib/components/ui/spinner/index.js";
 
 	let {
 		content,
@@ -67,13 +68,16 @@
 	}
 
 	function copyCode(source: string) {
-		void navigator.clipboard.writeText(source).then(() => {
-			copiedSource = source;
-			clearTimeout(copiedTimer);
-			copiedTimer = setTimeout(() => {
-				if (copiedSource === source) copiedSource = null;
-			}, 2000);
-		}, () => {});
+		void navigator.clipboard.writeText(source).then(
+			() => {
+				copiedSource = source;
+				clearTimeout(copiedTimer);
+				copiedTimer = setTimeout(() => {
+					if (copiedSource === source) copiedSource = null;
+				}, 2000);
+			},
+			() => {},
+		);
 	}
 </script>
 
@@ -105,9 +109,15 @@
 {#snippet code({ token }: { token: { text: string; lang?: string } })}
 	{@const source = token.text.replace(/\n+$/, "")}
 	{@const copied = copiedSource === source}
-	<div class="flex w-full min-w-0 flex-col overflow-hidden rounded-md border border-border">
-		<div class="flex items-center justify-between gap-2 bg-background/50 px-2 py-0.5">
-			<span class="font-mono text-xs text-muted-foreground lowercase">{token.lang}</span>
+	<div
+		class="flex w-full min-w-0 flex-col overflow-hidden rounded-md border border-border"
+	>
+		<div
+			class="flex items-center justify-between gap-2 bg-background/50 px-2 py-0.5"
+		>
+			<span class="font-mono text-xs text-muted-foreground lowercase"
+				>{token.lang}</span
+			>
 			<Button
 				type="button"
 				variant="ghost"
@@ -124,16 +134,17 @@
 			</Button>
 		</div>
 		<pre
-			class="overflow-x-auto bg-background/70 p-2 font-mono text-xs text-foreground"
-		><code>{source}</code></pre>
+			class="overflow-x-auto bg-background/70 p-2 font-mono text-xs text-foreground"><code
+				>{source}</code
+			></pre>
 	</div>
 {/snippet}
 
 {#if streaming && content.length === 0}
-	<span
-		class="inline-block h-3 w-1 animate-pulse rounded-full bg-foreground/70"
-		aria-hidden="true"
-	></span>
+	<p class="flex items-center gap-2 text-muted-foreground">
+		<Spinner role="presentation" aria-hidden="true" />
+		<span role="status">Searching…</span>
+	</p>
 {:else}
 	<Streamdown
 		{content}

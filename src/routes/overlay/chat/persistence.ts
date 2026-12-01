@@ -16,9 +16,10 @@ const TITLE_MAX_LENGTH = 80;
  *   user messages:  4,000 characters  <- `MESSAGE_MAX_LENGTH` below
  *   AI replies:    32,000 characters  <- database only, nothing in the app
  *
- * The user limit is kept low on purpose: every user message is sent to the
- * model, and again as context on each later turn, so its length is what a
- * single message can cost. A conversation as a whole has no size limit.
+ * The user limit is kept low on purpose: a message is sent again as context
+ * on later turns. One request includes only the newest
+ * `SEARCH_HISTORY_LIMIT` messages (`search.ts`), so a single message's length
+ * is what that turn can cost. A conversation as a whole has no size limit.
  *
  * The limit is enforced in two places that must agree:
  *   1. Here. Used by the input box (`chat-input.svelte`, `maxlength`) and
@@ -37,10 +38,13 @@ const TITLE_MAX_LENGTH = 80;
  *
  * Raise the database first, then the app. If the app allows more than the
  * database, longer messages stay "Not sent" and Retry never succeeds.
- * When the real coach is connected, also cap the model's output so a reply
- * cannot exceed the AI limit.
+ * The search stops a reply at `ASSISTANT_MESSAGE_MAX_LENGTH` so it can be
+ * saved. Raise the database first, then this number.
  */
 export const MESSAGE_MAX_LENGTH = 4_000;
+
+/** Database limit for one assistant message (`messages_content_length`). */
+export const ASSISTANT_MESSAGE_MAX_LENGTH = 32_000;
 
 export type ConversationSummary = {
 	id: string;

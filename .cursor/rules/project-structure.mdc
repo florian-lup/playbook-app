@@ -50,6 +50,7 @@ This is a Tauri 2 app: a SvelteKit frontend at the repo root and a Rust backend 
 │           ├── +page.svelte
 │           ├── chat/     # Chat UI + conversation state (`chat.svelte.ts`)
 │           │   ├── chat.svelte.ts              # Chat class (messages, send, history)
+│           │   ├── search.ts                   # Playbook API streaming search client
 │           │   ├── persistence.ts              # Supabase conversations + messages
 │           │   ├── chat-history.svelte         # History dialog
 │           │   ├── chat-input.svelte
@@ -135,6 +136,7 @@ This is a Tauri 2 app: a SvelteKit frontend at the repo root and a Rust backend 
 - **Window switches own the windows:** `window::switch_to` is the only code that creates, swaps, or closes the auth and overlay windows after startup. Anything else that shows, hides, or acts on a window (global shortcuts, tray, second launch) goes through `window::with_window_in_use`, which skips the action while a switch is underway or once a switch has replaced that window. Do not call `get_webview_window(...).show()` directly from those places, and do not create a window from a shortcut handler.
 - **Mutable runtime state is Tauri managed state** (`.manage(...)` in `lib.rs`, `app.state::<T>()` at use sites): window switch lock and retiring window, registered shortcuts, click-through flag, previous-foreground HWND, game catalogue. Do not add `static Mutex` globals.
 - **Game detection is catalogue-driven:** `game/catalogue.rs` maps a running exe path to a game using `catalogue.json` (Windows games with a known executable; longest path suffix wins, optional command-line arguments). `game/detect.rs` picks the active game (foreground first, then newest) and adds the version only for games flagged `versionFromExe`. There is no per-launcher code: to change what is detected, change the catalogue data (`scripts/update-game-catalogue.mjs`), not the matcher. The snapshot is bundled for now and is meant to be served by the backend later. The user can turn detection off (`game/prefs.rs`, on by default): `get_detected_game` checks the setting itself and scans nothing while it is off, so the UI only needs to render what the command returns.
+- **Search answers come from the Playbook API:** `routes/overlay/chat/search.ts` streams `POST /api/search` with the Supabase access token. Conversations and messages still live in Supabase. The webview may call the API only because `connect-src` in `tauri.conf.json` allows it.
 - Frontend aliases (from `components.json`): `$lib`, `$lib/components`, `$lib/components/ui`, `$lib/hooks`, `$lib/utils`.
 
 ## Component placement
@@ -159,5 +161,5 @@ SvelteKit ignores non-`+` files in route directories, so route-only UI can live 
 - Keep `src/lib/settings/persistence.ts` as JS store access only; a frontend settings domain's defaults and load/save live in its own module (`appearance.ts`, `system.ts`, `onboarding.ts`, `monitors.ts`, `shortcuts.ts`)
 - Keep overlay settings state in the settings panes (and `session.ts` for dialog-open prefetch); do not accumulate settings `$state` / `bind:` props on `overlay/+page.svelte`
 - Keep overlay help/first-run UI in `routes/overlay/help/help-dialog.svelte` and its flag in `onboarding.ts`; do not grow `overlay/+page.svelte` with help content
-- Keep overlay chat conversation state in `routes/overlay/chat/chat.svelte.ts` (`Chat` class) and Supabase reads/writes in `routes/overlay/chat/persistence.ts`; do not grow `overlay/+page.svelte` with coach/send/reply/history logic
+- Keep overlay chat conversation state in `routes/overlay/chat/chat.svelte.ts` (`Chat` class), Supabase reads/writes in `routes/overlay/chat/persistence.ts`, and Playbook API search streaming in `routes/overlay/chat/search.ts`; do not grow `overlay/+page.svelte` with search/send/reply/history logic
 - Keep `window.rs` free of overlay-specific logic; overlay window behavior belongs in `overlay/`

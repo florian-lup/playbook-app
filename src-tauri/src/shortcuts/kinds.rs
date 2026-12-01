@@ -18,8 +18,8 @@ const KNOWN_KEYS: &[&str] = &[
 ];
 
 const DEFAULT_OVERLAY_VISIBILITY_SHORTCUT: &str = "Control+Space";
-const DEFAULT_OVERLAY_INTERACTIVE_SHORTCUT: &str = "Shift+Z";
-const DEFAULT_NEW_CHAT_SHORTCUT: &str = "Shift+X";
+const DEFAULT_OVERLAY_INTERACTIVE_SHORTCUT: &str = "Control+Shift+Z";
+const DEFAULT_NEW_CHAT_SHORTCUT: &str = "Control+Shift+X";
 
 /// Identifies one of the remappable global shortcuts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

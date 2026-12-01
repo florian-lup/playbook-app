@@ -6,8 +6,8 @@ import { invoke } from "@tauri-apps/api/core";
  */
 export const DEFAULT_SHORTCUTS = {
 	overlayVisibility: "Control+Space",
-	overlayInteractive: "Shift+Z",
-	newChat: "Shift+X",
+	overlayInteractive: "Control+Shift+Z",
+	newChat: "Control+Shift+X",
 } as const;
 
 type ShortcutId = keyof typeof DEFAULT_SHORTCUTS;

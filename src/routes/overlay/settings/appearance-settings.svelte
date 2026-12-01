@@ -76,8 +76,7 @@
 
 	function isTheme(value: string | undefined): value is Theme {
 		return (
-			typeof value === "string" &&
-			(THEMES as readonly string[]).includes(value)
+			typeof value === "string" && (THEMES as readonly string[]).includes(value)
 		);
 	}
 
@@ -163,7 +162,7 @@
 				<Field.Label for="transparent-chat-bubbles">
 					Transparent chat bubbles
 				</Field.Label>
-				<Field.Description>Show only the overlay behind messages</Field.Description>
+				<Field.Description>Inherit the overlay opacity</Field.Description>
 			</Field.Content>
 			<Switch
 				id="transparent-chat-bubbles"
@@ -175,7 +174,8 @@
 		<Field.Field orientation="horizontal">
 			<Field.Content>
 				<Field.Label for="dark-mode">Mode</Field.Label>
-				<Field.Description>Switch between light and dark mode</Field.Description>
+				<Field.Description>Switch between light and dark mode</Field.Description
+				>
 			</Field.Content>
 			<Switch
 				id="dark-mode"

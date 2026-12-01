@@ -8,15 +8,18 @@
 	let {
 		value = $bindable(""),
 		hasMessages = false,
+		busy = false,
 		onsend,
 	}: {
 		/** The text being typed. Bindable so the owner can hand text back. */
 		value?: string;
 		hasMessages?: boolean;
+		/** A reply is still streaming, so another message waits. */
+		busy?: boolean;
 		onsend?: (message: string) => boolean | void;
 	} = $props();
 
-	const canSend = $derived(value.trim().length > 0);
+	const canSend = $derived(value.trim().length > 0 && !busy);
 	const placeholder = $derived(hasMessages ? "Follow up…" : "Ask anything…");
 
 	function send() {

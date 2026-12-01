@@ -2,6 +2,7 @@ import { SvelteSet } from "svelte/reactivity";
 import { type DetectedGame, getDetectedGame } from "$lib/game";
 import { getSoundEffects } from "$lib/settings/system";
 import {
+	ASSISTANT_MESSAGE_MAX_LENGTH,
 	type ConversationCursor,
 	type ConversationPage,
 	type ConversationSummary,
@@ -17,13 +18,16 @@ import {
 	startConversation,
 	toSafeText,
 } from "./persistence";
+import {
+	SEARCH_HISTORY_LIMIT,
+	type SearchMessage,
+	SearchRequestError,
+	streamSearch,
+} from "./search";
 
 export type ChatMessage = StoredMessage;
 
 export type { ConversationSummary };
-
-/** The stub coach answers this long after a message is sent. */
-const REPLY_DELAY_MS = 3000;
 
 /** How many recently left transcripts stay in memory. */
 const TRANSCRIPT_CACHE_SIZE = 5;
@@ -41,17 +45,19 @@ type KeptTranscript = {
 	cursor: MessageCursor | null;
 };
 
-/** The stub reply owed to a user message once that message is saved. */
-type ReplyPlan = {
-	generation: number;
-	notBefore: number;
+/** One in-flight reply. Aborting it must not save a reply the user abandoned. */
+type SearchRun = {
+	controller: AbortController;
+	assistantId: string;
+	/** The user left this chat, or threw the question away. */
+	dropped: boolean;
 };
 
 /**
  * Overlay chat conversation state.
  * Messages are stored in Supabase (`conversations` / `messages`).
- * Stub assistant replies live here until the real coach is wired up —
- * keep coach I/O in this class rather than growing `overlay/+page.svelte`.
+ * Answers come from the Playbook API search (`search.ts`). Keep that I/O in this
+ * class rather than growing `overlay/+page.svelte`.
  * Assistant text is Markdown. While `streamingMessageId` points at a
  * message, append to that message's `content` and clear the id when the
  * reply is finished so the transcript can close unfinished Markdown.
@@ -67,9 +73,10 @@ type ReplyPlan = {
  * added above on request. The last few transcripts the user left are kept
  * in memory, so going back to one needs no request.
  *
- * Every message is shown at once and saved in the background, one chat's
- * messages strictly in order. A message that cannot be saved stays in the
- * transcript, marked in `failedIds`, until the user retries or discards it.
+ * User messages are shown at once. A reply streams in from the API, then
+ * is saved the same way. One chat's messages stay strictly in order. A
+ * message that cannot be saved stays in the transcript, marked in
+ * `failedIds`, until the user retries or discards it.
  */
 export class Chat {
 	messages = $state<ChatMessage[]>([]);
@@ -144,8 +151,17 @@ export class Chat {
 	 */
 	#outbox = new Map<string, ChatMessage[]>();
 
-	/** Stub replies owed to user messages that are not saved yet. */
-	#replyPlans = new Map<string, ReplyPlan>();
+	/** The reply currently streaming, per chat. */
+	#searchRequests = new Map<string, SearchRun>();
+
+	/**
+	 * Chats whose last reply failed before any text arrived. Retry asks again
+	 * without sending the question a second time.
+	 */
+	#searchFailed = new SvelteSet<string>();
+
+	/** Replies already handed to the save queue. A second finish must not save twice. */
+	#committedReplies = new Set<string>();
 
 	/** Transcripts the user left, most recently left last. */
 	#transcripts = new Map<string, KeptTranscript>();
@@ -153,7 +169,7 @@ export class Chat {
 	/** Bumped whenever the shown transcript is swapped, so a stale load cannot land. */
 	#viewGeneration = 0;
 
-	/** Latest send per chat. An older stub for that same chat is not written. */
+	/** Latest send per chat. A reply from an older send is not written. */
 	#replyEpoch = new Map<string, number>();
 
 	/**
@@ -167,6 +183,17 @@ export class Chat {
 	/** Already a blank draft — New chat would not change anything. */
 	isBlank = $derived(
 		this.conversationId === null && this.messages.length === 0,
+	);
+
+	/** A reply is streaming in the open chat, so another send waits. */
+	replying = $derived(
+		this.streamingMessageId !== null &&
+			this.messages.some((message) => message.id === this.streamingMessageId),
+	);
+
+	/** The open chat's last reply failed and can be asked for again. */
+	canRetrySearch = $derived(
+		this.conversationId !== null && this.#searchFailed.has(this.conversationId),
 	);
 
 	/**
@@ -352,6 +379,11 @@ export class Chat {
 	 */
 	send = (content: string): boolean => {
 		if (this.messagesLoading) return false;
+		// One reply at a time. A follow-up queued now would be saved ahead of
+		// the reply that is still streaming.
+		if (this.conversationId && this.#searchRequests.has(this.conversationId)) {
+			return false;
+		}
 
 		const text = toSafeText(content);
 		// The input box already stops typing at the limit. This catches text
@@ -392,21 +424,23 @@ export class Chat {
 		this.#remember(conversationId, userMessage);
 		this.messages.push(userMessage);
 		this.error = null;
-		this.#replyPlans.set(userMessage.id, {
-			generation,
-			notBefore: Date.now() + REPLY_DELAY_MS,
-		});
 		this.#queue(conversationId, userMessage);
+		this.#ask(conversationId, generation);
 
 		return true;
 	};
 
-	/** Tries again to save every unsent message in the open chat, oldest first. */
+	/**
+	 * Tries again to save every unsent message in the open chat, oldest first.
+	 * When the last search never arrived, runs it again.
+	 */
 	retry = (): void => {
 		const id = this.conversationId;
 		if (!id) return;
 		this.error = null;
 		this.#flushSoon(id);
+		if (!this.#searchFailed.has(id) || this.#searchRequests.has(id)) return;
+		this.#ask(id, this.#replyEpoch.get(id) ?? 0);
 	};
 
 	/** Throws away one unsent message of the open chat. */
@@ -414,11 +448,30 @@ export class Chat {
 		const id = this.conversationId;
 		if (!id || !this.failedIds.has(messageId)) return;
 
+		// A reply still in flight, or queued behind this message, answers
+		// something the user is throwing away.
+		this.#stopSearch(id);
+		const outbox = this.#outbox.get(id) ?? [];
+		const index = outbox.findIndex((message) => message.id === messageId);
+		const trailing =
+			index === -1
+				? []
+				: outbox
+						.slice(index + 1)
+						.filter((message) => message.role === "assistant");
+
 		this.failedIds.delete(messageId);
-		this.#replyPlans.delete(messageId);
 		this.#removeFromOutbox(id, messageId);
 		this.#forgetUnseen(id, messageId);
 		this.#dropMessage(messageId);
+		for (const message of trailing) {
+			this.failedIds.delete(message.id);
+			this.#committedReplies.delete(message.id);
+			this.#removeFromOutbox(id, message.id);
+			this.#forgetUnseen(id, message.id);
+			this.#dropMessage(message.id);
+		}
+		this.#dropUncommitted(id);
 
 		const unsent = this.#outbox.get(id) ?? [];
 		if (unsent.length === 0) this.error = null;
@@ -549,7 +602,6 @@ export class Chat {
 			}
 
 			this.#removeFromOutbox(conversationId, message.id);
-			this.#afterSaved(conversationId, message);
 		}
 	}
 
@@ -607,35 +659,233 @@ export class Chat {
 		}
 	}
 
-	/** Schedules the stub reply owed to a user message that was just saved. */
-	#afterSaved(conversationId: string, message: ChatMessage): void {
-		const plan = this.#replyPlans.get(message.id);
-		if (!plan) return;
-		this.#replyPlans.delete(message.id);
+	/** Runs a search and streams the answer into the transcript. */
+	#ask(conversationId: string, generation: number): void {
 		if (this.#removedIds.has(conversationId)) return;
+		if (this.#searchRequests.has(conversationId)) return;
+		this.#searchFailed.delete(conversationId);
 
-		const wait = Math.max(0, plan.notBefore - Date.now());
-		setTimeout(() => this.#reply(plan.generation, conversationId), wait);
-	}
-
-	#reply(generation: number, conversationId: string): void {
-		// A newer send in this chat supersedes this stub. Leaving does not.
-		if (this.#replyEpoch.get(conversationId) !== generation) return;
-		if (this.#removedIds.has(conversationId)) return;
+		const history = this.#searchHistory();
+		if (history.length === 0) return;
 
 		const assistant: ChatMessage = {
 			id: crypto.randomUUID(),
 			role: "assistant",
-			content: "Got it — I'll help with that once the coach is wired up.",
+			content: "",
 		};
+		const run: SearchRun = {
+			controller: new AbortController(),
+			assistantId: assistant.id,
+			dropped: false,
+		};
+		this.#searchRequests.set(conversationId, run);
 		this.#remember(conversationId, assistant);
-		const shown = this.#showMessage(conversationId, assistant);
+		if (this.#showMessage(conversationId, assistant)) {
+			this.streamingMessageId = assistant.id;
+		}
+
+		void this.#runSearch(conversationId, generation, history, run);
+	}
+
+	async #runSearch(
+		conversationId: string,
+		generation: number,
+		history: SearchMessage[],
+		run: SearchRun,
+	): Promise<void> {
+		let content = "";
+		try {
+			await streamSearch({
+				messages: history,
+				signal: run.controller.signal,
+				onDelta: (delta) => {
+					if (run.dropped || this.#removedIds.has(conversationId)) return;
+					if (this.#replyEpoch.get(conversationId) !== generation) return;
+					const room = ASSISTANT_MESSAGE_MAX_LENGTH - content.length;
+					if (room <= 0) return;
+					content += delta.slice(0, room);
+					this.#setMessageContent(conversationId, run.assistantId, content);
+				},
+			});
+		} catch (error) {
+			if (
+				run.dropped ||
+				this.#removedIds.has(conversationId) ||
+				isAbortError(error)
+			) {
+				this.#dropAssistant(conversationId, run.assistantId);
+				this.#clearRun(conversationId, run);
+				return;
+			}
+			console.error("[chat]", error);
+			if (content.trim()) {
+				this.#commitReply(
+					conversationId,
+					run.assistantId,
+					content,
+					generation,
+					run,
+				);
+				if (this.conversationId === conversationId) {
+					this.error = "The reply was cut off.";
+				}
+				return;
+			}
+			this.#searchFailed.add(conversationId);
+			this.#dropAssistant(conversationId, run.assistantId);
+			this.#clearRun(conversationId, run);
+			if (this.conversationId === conversationId) {
+				this.error =
+					error instanceof SearchRequestError
+						? error.message
+						: "Couldn't get a reply";
+			}
+			return;
+		}
+
+		if (run.dropped || this.#removedIds.has(conversationId)) {
+			this.#dropAssistant(conversationId, run.assistantId);
+			this.#clearRun(conversationId, run);
+			return;
+		}
+		if (this.#replyEpoch.get(conversationId) !== generation) {
+			if (content.trim()) {
+				this.#commitReply(
+					conversationId,
+					run.assistantId,
+					content,
+					generation,
+					run,
+				);
+			} else {
+				this.#dropAssistant(conversationId, run.assistantId);
+				this.#clearRun(conversationId, run);
+			}
+			return;
+		}
+		if (!content.trim()) {
+			this.#searchFailed.add(conversationId);
+			this.#dropAssistant(conversationId, run.assistantId);
+			this.#clearRun(conversationId, run);
+			if (this.conversationId === conversationId) {
+				this.error = "Couldn't get a reply";
+			}
+			return;
+		}
+		this.#commitReply(
+			conversationId,
+			run.assistantId,
+			content,
+			generation,
+			run,
+		);
+	}
+
+	/** Saves a finished reply and, when it is on screen, plays the chat cue. */
+	#commitReply(
+		conversationId: string,
+		assistantId: string,
+		content: string,
+		generation: number,
+		run: SearchRun,
+	): void {
+		if (this.streamingMessageId === assistantId) this.streamingMessageId = null;
+		this.#clearRun(conversationId, run);
+		if (this.#removedIds.has(conversationId)) return;
+		if (this.#committedReplies.has(assistantId)) return;
+
+		const text = toSafeText(content);
+		this.#committedReplies.add(assistantId);
+		this.#setMessageContent(conversationId, assistantId, text);
 		this.#touchConversation(conversationId);
-		if (shown && getSoundEffects()) {
+		if (
+			this.conversationId === conversationId &&
+			this.#replyEpoch.get(conversationId) === generation &&
+			getSoundEffects()
+		) {
 			const audio = new Audio("/success-chime.mp3");
 			void audio.play().catch(() => {});
 		}
-		this.#queue(conversationId, assistant);
+		this.#queue(conversationId, {
+			id: assistantId,
+			role: "assistant",
+			content: text,
+		});
+	}
+
+	/** Stops the reply in flight. A reply that already finished stays saved. */
+	#stopSearch(conversationId: string): void {
+		const run = this.#searchRequests.get(conversationId);
+		if (!run) return;
+		run.dropped = true;
+		run.controller.abort();
+		this.#searchRequests.delete(conversationId);
+		this.#searchFailed.delete(conversationId);
+	}
+
+	#clearRun(conversationId: string, run: SearchRun): void {
+		if (this.#searchRequests.get(conversationId) === run) {
+			this.#searchRequests.delete(conversationId);
+		}
+	}
+
+	/** Newest loaded messages the model should see, without an empty reply. */
+	#searchHistory(): SearchMessage[] {
+		const history: SearchMessage[] = [];
+		for (const message of this.messages) {
+			if (message.role !== "user" && message.role !== "assistant") continue;
+			if (!message.content.trim()) continue;
+			history.push({ role: message.role, content: message.content });
+		}
+		if (history.length <= SEARCH_HISTORY_LIMIT) return history;
+		return history.slice(-SEARCH_HISTORY_LIMIT);
+	}
+
+	#setMessageContent(
+		conversationId: string,
+		messageId: string,
+		content: string,
+	): void {
+		const live = this.messages.find((message) => message.id === messageId);
+		if (live) live.content = content;
+
+		const stored = this.#unseenMessages
+			.get(conversationId)
+			?.find((message) => message.id === messageId);
+		if (stored && stored !== live) stored.content = content;
+
+		const cached = this.#transcripts
+			.get(conversationId)
+			?.messages.find((message) => message.id === messageId);
+		if (cached && cached !== live && cached !== stored)
+			cached.content = content;
+	}
+
+	#dropAssistant(conversationId: string, messageId: string): void {
+		if (this.streamingMessageId === messageId) this.streamingMessageId = null;
+		this.#forgetUnseen(conversationId, messageId);
+		const kept = this.#transcripts.get(conversationId);
+		if (kept) {
+			kept.messages = kept.messages.filter(
+				(message) => message.id !== messageId,
+			);
+		}
+		if (this.conversationId === conversationId) this.#dropMessage(messageId);
+	}
+
+	/** Removes a reply that is on screen but has not been queued for saving. */
+	#dropUncommitted(conversationId: string): void {
+		const outbox = new Set(
+			(this.#outbox.get(conversationId) ?? []).map((message) => message.id),
+		);
+		const unseen = this.#unseenMessages.get(conversationId) ?? [];
+		for (const message of [...unseen]) {
+			if (message.role !== "assistant") continue;
+			if (this.#committedReplies.has(message.id) || outbox.has(message.id)) {
+				continue;
+			}
+			this.#dropAssistant(conversationId, message.id);
+		}
 	}
 
 	/**
@@ -689,9 +939,9 @@ export class Chat {
 
 	/** Drops everything kept in memory for a chat that is going away. */
 	#forgetLocal(id: string): void {
+		this.#stopSearch(id);
 		for (const message of this.#outbox.get(id) ?? []) {
 			this.failedIds.delete(message.id);
-			this.#replyPlans.delete(message.id);
 		}
 		this.#outbox.delete(id);
 		this.#unseenMessages.delete(id);
@@ -828,4 +1078,8 @@ function compareConversationsNewestFirst(
 function reportChatError(error: unknown, fallback: string): string {
 	console.error("[chat]", error);
 	return fallback;
+}
+
+function isAbortError(error: unknown): boolean {
+	return error instanceof Error && error.name === "AbortError";
 }
